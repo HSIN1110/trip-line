@@ -4,7 +4,7 @@ import { exampleTrip } from './example.js';
 import { routeMap } from './plan.js';
 import { saveFile } from './send.js';
 import { editTrip, pasteLink } from './share.js';
-import { commit, commitUndoable, damagedData, go, newId, redraw, state } from './state.js';
+import { commit, commitUndoable, damagedData, go, newId, redraw, route, state } from './state.js';
 import { clock, dateRange, dayColor, h, installed, onIPhone, onPhone, openForm, openingDay, outside, phaseText, toast, today } from './ui.js';
 
 const SAVED = 'trip-line-exported';
@@ -71,8 +71,10 @@ function addExample() {
 }
 
 let installer = null;
-addEventListener('beforeinstallprompt', (event) => { event.preventDefault(); installer = event; redraw(); });
-addEventListener('appinstalled', () => { installer = null; redraw(); });
+// This news can come at any moment, and only the list of trips shows it.
+const setInstaller = (event) => { installer = event; if (!route()) redraw(); };
+addEventListener('beforeinstallprompt', (event) => { event.preventDefault(); setInstaller(event); });
+addEventListener('appinstalled', () => setInstaller(null));
 
 function installSection() {
   const agent = navigator.userAgent;

@@ -1,6 +1,6 @@
 // Map tiles are never cached: the OpenStreetMap tile policy forbids offline use.
 // The suffix is a hash of FILES; `npm test` fails and prints the new one when they change.
-const CACHE = 'trip-line-dd5006d2fb';
+const CACHE = 'trip-line-91779a550c';
 const FILES = ['./', 'index.html', 'app.css', 'app.js', 'core.js', 'example.js', 'formats.js', 'home.js', 'map.js', 'money.js', 'online.js', 'plan.js', 'ready.js', 'send.js', 'share.js', 'state.js', 'ui.js', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'vendor/leaflet.js', 'vendor/leaflet.css'];
 
 // For some minutes after an update a web host can still hand out old files. A mix of old and new would break the app

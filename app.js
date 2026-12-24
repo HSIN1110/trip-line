@@ -17,6 +17,7 @@ function render() {
   const view = current ? `${current.trip.id}/${current.tab}` : 'home';
   const top = shown.view === view ? scrollY : 0;
   const listTop = shown.view === view && shown.date === current?.date ? document.querySelector('.list')?.scrollTop ?? 0 : 0;
+  const turned = shown.date !== current?.date;
   shown = { view, date: current?.date };
   document.title = current ? `${current.trip.name}｜行程線` : '行程線';
   const scrolled = document.querySelector('.days')?.scrollLeft ?? 0;
@@ -31,7 +32,7 @@ function render() {
   if (scrollY !== top) scrollTo(0, top);
   if (halfTyped && current?.tab === 'ready') document.getElementById('add-item').value = halfTyped;
   // Going back changes the day without pressing its button.
-  if (focused) refocus(focused.startsWith('day-') && current ? `day-${current.date}` : focused);
+  if (focused) refocus(focused.startsWith('day-') && current && turned ? `day-${current.date}` : focused);
 }
 
 function tripView({ trip, date, tab }) {
