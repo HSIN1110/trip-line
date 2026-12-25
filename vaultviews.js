@@ -137,6 +137,7 @@ function chooseTrips({ title, intro, trips, photos, absent = [], verb, why, word
 
 function openBin() {
   const list = inBin();
+  const seen = binned().map(({ at }) => at); // by now: another tab may put more in
   const status = h('p', { className: 'error', role: 'alert' });
   const back = ({ at, trip }) => {
     const error = commit({ ...state, trips: mergeTrips(state.trips, [trip], [trip.id]) });
@@ -151,7 +152,7 @@ function openBin() {
       h('span', {}, h('strong', {}, entry.trip.name), h('small', {}, `${dateRange(entry.trip)}，${entry.trip.stops.length} 個景點`), h('small', {}, `${when(entry.at)} 刪除`)),
       h('button', { type: 'button', className: 'soft', 'aria-label': `復原「${entry.trip.name}」`, onclick: () => back(entry) }, '復原')))) : null,
     status,
-    list.length ? h('button', { type: 'button', className: 'quiet danger vault-empty', onclick: () => askToEmpty(list.length, binned().map(({ at }) => at)) }, '清空回收筒') : null,
+    list.length ? h('button', { type: 'button', className: 'quiet danger vault-empty', onclick: () => askToEmpty(list.length, seen) }, '清空回收筒') : null,
   ]);
 }
 const askToEmpty = (count, seen) => openForm({

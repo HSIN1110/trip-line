@@ -29,12 +29,23 @@ export function dayPlan(stops, ride) {
   });
 }
 
+// When a place opens and closes, in minutes. Closing before opening means after midnight. The same time twice is round the
+// clock, which is how a phone has it typed. Without a closing time nobody knows when they close; without an opening time,
+// closing in the small hours still means after midnight.
+const SMALL_HOURS = 360;
+function hours({ open, close }) {
+  const to = close ? toMinutes(close) : 1440;
+  const from = open ? toMinutes(open) : to < SMALL_HOURS ? SMALL_HOURS : 0;
+  return { from, to, always: from === to || (open === '00:00' && to >= 1439) };
+}
+
 // The day whose opening hours count on arriving. After midnight that is the next one, except where they are still open
 // from the evening before.
-function openingDate({ date, open, close }, arrive) {
+function openingDate(stop, arrive) {
   const nights = arrive === null ? 0 : Math.floor(arrive / 1440);
-  const stillOpen = nights > 0 && open && close && open > close && toClock(arrive) < close;
-  return addDays(date, stillOpen ? nights - 1 : nights);
+  const { from, to } = hours(stop);
+  const stillOpen = nights > 0 && from > to && arrive % 1440 < to;
+  return addDays(stop.date, stillOpen ? nights - 1 : nights);
 }
 
 // What to know before setting out, in the words shown beside the stop.
@@ -45,14 +56,13 @@ export function stopAlerts({ stop, way, arrive, spare, staying }) {
   else if (spare !== null && spare < 10 && way !== null && (staying || spare < 5)) alerts.push(spare ? `有點趕，路上只多 ${spare} 分` : '時間剛剛好，路上不能耽擱');
   const day = weekday(openingDate(stop, arrive));
   if (stop.shut?.includes('日一二三四五六'.indexOf(day))) alerts.push(`星期${day}公休`);
-  if (arrive !== null && (stop.open || stop.close)) {
-    // Without a closing time nobody knows when they close.
-    const [open, close] = [toMinutes(stop.open ?? '00:00'), stop.close ? toMinutes(stop.close) : 1440];
+  const { from, to, always } = hours(stop);
+  if (arrive !== null && !always) {
     const now = arrive % 1440;
     // Bars and night markets close after midnight.
-    const inside = open <= close ? now >= open && now < close : now >= open || now < close;
-    if (!inside) alerts.push(stop.open && now < open && (open <= close || now >= close) ? `${stop.open} 才開門` : `${stop.close} 就關門了`);
-    else if (stop.stay && stop.close && (close - now + 1440) % 1440 < stop.stay) alerts.push(`${stop.close} 關門，待不滿 ${spanText(stop.stay)}`);
+    const inside = from <= to ? now >= from && now < to : now >= from || now < to;
+    if (!inside) alerts.push(stop.open && now < from ? `${stop.open} 才開門` : `${stop.close} 就關門了`);
+    else if (stop.stay && stop.close && (to - now + 1440) % 1440 < stop.stay) alerts.push(`${stop.close} 關門，待不滿 ${spanText(stop.stay)}`);
   }
   return alerts;
 }
