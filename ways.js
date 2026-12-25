@@ -1,0 +1,26 @@
+// From one stop to the next: which way, how long, and the links that show it in Google Maps.
+import { dayPlan } from './day.js';
+import { estimate, usualMove } from './routes.js';
+
+const located = (spot) => spot.lat !== null && spot.lat !== undefined;
+export const point = ({ lat, lng }) => `${lat},${lng}`;
+
+// As written down by hand, or else estimated. Null when nobody can tell.
+export function wayTo(trip, from, to) {
+  const both = located(from) && located(to);
+  const by = to.by ?? (both ? usualMove(trip, from, to) : null);
+  const way = both && by ? estimate(from, to, by) : null;
+  if (to.ride) return { ...way, by, minutes: to.ride, given: true };
+  return way && { ...way, by };
+}
+
+export const planOf = (trip, stops) => dayPlan(stops, (from, to) => wayTo(trip, from, to)?.minutes ?? null);
+
+const TRAVEL = { walk: 'walking', bike: 'bicycling', car: 'driving', transit: 'transit' };
+const googleMaps = (path, query) => `https://www.google.com/maps/${path}/?${new URLSearchParams({ api: '1', ...query })}`;
+// Without a starting point Google Maps starts from where the phone is.
+export const directions = (to, { from = null, by = null } = {}) => googleMaps('dir', {
+  ...(from && { origin: point(from) }), destination: located(to) ? point(to) : to.name, ...(TRAVEL[by] && { travelmode: TRAVEL[by] }),
+});
+// Google's documented search link ignores where to look and searches around the user; this form stays at the stop.
+export const searchNear = (what, spot) => `https://www.google.com/maps/search/${encodeURIComponent(what)}/@${point(spot)},16z`;

@@ -1,0 +1,22 @@
+/* Backups, the bin and old versions */
+.vault-due { flex-wrap: wrap; margin-top: 12px; }
+.vault-due p { flex: 1 1 12em; }
+.vault-due .soft { background: var(--paper); }
+.vault-rows { margin-top: 14px; border-top: 1px solid var(--rule); }
+.vault-row { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 50px; padding: 0 4px; border-bottom: 1px solid var(--rule); border-radius: 0; text-align: left; }
+.vault-rows li:last-child .vault-row { border-bottom: 0; }
+.vault-row strong { flex: 1; font-weight: 600; }
+.vault-row span { color: var(--muted); font-size: 14px; }
+.vault-row .icon { width: 18px; height: 18px; color: var(--muted); }
+.vault-list { min-width: 0; margin: 14px 0 0; padding: 0; border: 0; border-top: 1px solid var(--rule); }
+.vault-trip, dialog .vault-trip { display: flex; align-items: center; gap: 14px; min-height: 64px; margin: 0; padding: 12px 4px; border-bottom: 1px solid var(--rule); color: var(--ink); cursor: inherit; }
+label.vault-trip { cursor: pointer; }
+.vault-trip > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+/* A name from someone else's file may carry marks that turn text around. */
+.vault-trip strong { display: block; font-size: 16px; line-height: 1.5; unicode-bidi: isolate; }
+.vault-trip small { display: block; color: var(--muted); font-size: 14px; line-height: 1.5; }
+.vault-trip small.danger { color: var(--danger); }
+.vault-trip > .icon { width: 24px; color: var(--muted); }
+.vault-trip .soft { flex: none; }
+.vault-empty { margin: 8px 0 0 -12px; }
+.vault-list ~ .actions .primary:disabled, .sheet .primary:disabled { background: var(--wash); color: var(--muted); }

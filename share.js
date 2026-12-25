@@ -1,35 +1,64 @@
 // What can be done with a whole trip: pass it on, put it in the calendar, change it, copy it.
+import { askAssistant } from './assist.js';
 import * as core from './core.js';
+import { COUNTRIES } from './countries.js';
 import { decodeTrip, encodeTrip, tripCalendar, tripText } from './formats.js';
+import { showRecap } from './memories.js';
+import { photoField, photoReady } from './pictures.js';
+import { coverFor, printLook } from './look.js';
+import { findDestination } from './places.js';
 import { routeMap } from './plan.js';
+import { MOVES } from './routes.js';
 import { saveFile, send } from './send.js';
-import { commit, commitTrip, commitUndoable, go, goHome, newId, state } from './state.js';
-import { $dialog, AMOUNT_HELP, dateRange, field, h, installed, menu, onIPhone, openForm, openSheet, openingDay, select, toast } from './ui.js';
+import { commit, commitTrip, go, goHome, newId, state } from './state.js';
+import { COVERS, THEMES } from './themes.js';
+import { throwAway } from './vaultviews.js';
+import { $dialog, AMOUNT_HELP, chips, dateRange, field, h, icon, installed, menu, onIPhone, onPhone, openForm, openingDay, openSheet, select, toast, dayLabel, linked, today } from './ui.js';
 
 // LINE opens links in its own browser, which forgets everything; this parameter asks for the real one.
-const shareUrl = (data) => `${location.origin}${location.pathname}?openExternalBrowser=1#/join/${data}`;
+const shareUrl = (data, kind) => `${location.origin}${location.pathname}?openExternalBrowser=1#/${kind}/${data}`;
 // Chat apps cut very long messages off, and a cut link is useless.
 const LONGEST = 8000;
 const onlyHere = /^(localhost|127\.|\[::1\])/.test(location.hostname);
 
 export function tripMenu(trip) {
+  openSheet(trip.name, [menu(
+    ['分享', '連結、文字、圖片或 PDF 手冊', () => shareSheet(trip)],
+    ['請 AI 幫忙排行程', '用你自己的 ChatGPT 等 AI，不用付費', () => askAssistant(trip)],
+    ['加到手機行事曆', '有填時間的景點會各自變成一個活動，30 分鐘前提醒', () => { $dialog.close(); saveFile(`${trip.name}.ics`, 'text/calendar', tripCalendar(trip)); }],
+    trip.startDate <= today() ? ['旅程回顧', '去了哪些地方、花了多少、照片和日記', () => showRecap(trip)] : null,
+    ['編輯旅程', '名稱、日期、目的地、預算、封面，或刪除', () => editTrip(trip)],
+    ['複製成新旅程', '景點和清單照抄，花費不帶過去', () => duplicate(trip)],
+  )]);
+}
+
+// One day of a trip, as a small trip of its own.
+export function shareDay(trip, date) {
+  const number = core.tripDays(trip).indexOf(date) + 1;
+  shareSheet({ ...trip, name: `${trip.name}（第 ${number} 天）`, startDate: date, endDate: date, stops: trip.stops.filter((s) => s.date === date), expenses: [], payments: [], bookings: [] }, { day: true });
+}
+
+function shareSheet(trip, { day = false } = {}) {
   // Started before the tap: phones only open the share menu straight from a tap, not after a wait.
-  const making = encodeTrip(trip).then(shareUrl).then((url) => (url.length > LONGEST ? '' : url), () => '');
-  let link;
-  making.then((url) => { link = url; });
-  const withLink = async () => {
-    const url = link ?? await making;
-    if (url) { send({ title: trip.name, url, copied: onlyHere ? '已複製，但現在只有這台電腦打得開。放上網之後，朋友才點得開。' : undefined }); return; }
+  const data = encodeTrip(trip).catch(() => '');
+  let ready;
+  data.then((text) => { ready = text; });
+  const withLink = (kind) => async () => {
+    const text = ready ?? await data;
+    const url = text && shareUrl(text, kind);
+    if (url && url.length <= LONGEST) { send({ title: trip.name, url, copied: onlyHere ? '已複製，但現在只有這台電腦打得開。放上網之後，朋友才點得開。' : undefined }); return; }
     $dialog.close();
     toast('這趟旅程太長，或手機系統太舊，做不成連結。可以改傳文字版。');
   };
-  openSheet(trip.name, [menu(
-    ['傳連結給朋友', '朋友點開就能加進自己的行程線。含景點和備註，不含花費、清單和重要資訊', withLink],
-    ['傳文字版', '每天的時間和景點，適合貼到 LINE 群組', () => send({ title: trip.name, text: tripText(trip) })],
-    ['加到手機行事曆', '有填時間的景點會各自變成一個活動，30 分鐘前提醒', () => { $dialog.close(); saveFile(`${trip.name}.ics`, 'text/calendar', tripCalendar(trip)); }],
-    ['編輯旅程', '名稱、日期、預算，或刪除', () => editTrip(trip)],
-    ['複製成新旅程', '景點和清單照抄，花費不帶過去', () => duplicate(trip)],
-  )]);
+  openSheet(`分享${day ? '這一天' : '旅程'}`, [
+    h('p', { className: 'when' }, '會帶出景點、時間和備註，不含花費、清單、訂位、照片和重要資訊。'),
+    menu(
+      ['傳連結給朋友', '朋友點開就能看，也能加進自己的行程線', withLink('join')],
+      ['傳只能看的連結', '點開就能看，沒有加進去的按鈕', withLink('view')],
+      ['傳文字版', '每天的時間和景點，適合貼到 LINE 群組', () => send({ title: trip.name, text: tripText(trip) })],
+      ['做成圖片', '一張好看的行程圖，直接傳給大家', () => makePictures(trip)],
+      day ? null : ['做成 PDF 手冊', '可以列印，也能在手機上翻', () => askBooklet(trip)],
+    )]);
 }
 
 function duplicate(trip) {
@@ -41,7 +70,10 @@ function duplicate(trip) {
   editTrip(copy);
 }
 
+const METHOD_NAMES = [['', '自動'], ...core.MOVES.map((by) => [by, MOVES[by].label, by])];
+
 export function editTrip(trip) {
+  const id = trip?.id ?? newId();
   // Without a max, Chrome lets the year run to six digits when a date is typed.
   const day = { type: 'date', max: '9999-12-31' };
   const start = field('出發', 'startDate', trip?.startDate ?? '', day);
@@ -53,25 +85,51 @@ export function editTrip(trip) {
   endInput.addEventListener('change', () => { follows = false; });
   startInput.addEventListener('change', () => { if (follows) endInput.value = trip ? core.movedEnd(trip, startInput.value) : startInput.value; });
   const fixed = trip?.expenses.length || trip?.payments?.length;
+  const money = fixed ? field('幣別（有花費後不能改）', 'currency', trip.currency, { readOnly: true })
+    : select('幣別', 'currency', trip?.currency ?? 'TWD', Object.keys(core.DECIMALS).map((c) => [c, c]));
+  const goal = destination(trip?.place ?? null, (place) => {
+    const code = COUNTRIES[place.country]?.currency;
+    const input = money.querySelector('select');
+    if (!trip && code && input) { input.value = code; return `幣別先改成 ${code}，可以再換。`; }
+    return '';
+  });
+  const photo = photoField(trip?.photo ? [trip.photo] : [], '用自己的照片當封面', 1);
+  const covers = h('fieldset', { className: 'chips covers' }, h('legend', {}, '封面插畫'), ...[['', '自動'], ...COVERS.map((cover) => [cover.key, cover.name, cover.file])].map(([key, name, file]) => h('label', {},
+    h('input', { type: 'radio', name: 'cover', value: key, checked: key === (trip?.cover ?? '') }), h('span', { style: file ? `background-image:url(${file})` : '' }, h('b', {}, name)))));
+  // What "automatic" comes to depends on what the form says by now.
+  const showAuto = ({ target }) => {
+    if (!target.open) return;
+    const { name, startDate } = Object.fromEntries(new FormData(target.closest('form')));
+    const cover = coverFor({ id, name, startDate, stops: trip?.stops ?? [], ...(goal.place() && { place: goal.place() }) });
+    covers.querySelector('span').style.backgroundImage = `url(${cover.file})`;
+  };
+  const themes = h('fieldset', { className: 'chips themes' }, h('legend', {}, '顏色'), ...THEMES.map(({ key, name, light }) => h('label', {},
+    h('input', { type: 'radio', name: 'theme', value: key, checked: key === (trip?.theme ?? THEMES[0].key) }), h('span', {}, light ? h('i', { style: `background:linear-gradient(${light['--coach']} 55%, ${light['--cream']} 0)` }) : null, name))));
   openForm({
     title: trip ? '編輯旅程' : '新增旅程',
     submit: trip ? '儲存' : '新增旅程',
     typing: !trip,
     body: [
-      field('旅程名稱', 'name', trip?.name ?? '', { maxLength: 60, placeholder: '例如：京都賞楓', ...(!trip && { autofocus: true }) }),
+      field('旅程名稱', 'name', trip?.name ?? '', { maxLength: 60, placeholder: '例如：京都賞楓', autocomplete: 'off', ...(!trip && { autofocus: true }) }),
+      goal.node,
       h('div', { className: 'pair' }, start, end),
-      h('div', { className: 'pair' },
-        field('總預算', 'budget', trip ? core.amountInput(trip.budget, trip.currency) : '', { inputMode: 'decimal', placeholder: '0' }),
-        fixed ? field('幣別（有花費後不能改）', 'currency', trip.currency, { readOnly: true })
-          : select('幣別', 'currency', trip?.currency ?? 'TWD', Object.keys(core.DECIMALS).map((c) => [c, c]))),
+      h('div', { className: 'pair' }, field('總預算（可不填）', 'budget', trip?.budget ? core.amountInput(trip.budget, trip.currency) : '', { inputMode: 'decimal', autocomplete: 'off', placeholder: '0' }), money),
+      h('details', { className: 'extra', ontoggle: showAuto }, h('summary', {}, '封面、顏色和交通方式'), covers, photo.node, themes, chips('平常怎麼移動', 'by', METHOD_NAMES, [trip?.by ?? ''])),
     ],
     save(data) {
       const budget = core.parseAmount(data.budget || '0', data.currency);
       if (budget === null) return AMOUNT_HELP;
-      const dated = trip ? core.withDates(trip, data.startDate, data.endDate) : { id: newId(), startDate: data.startDate, endDate: data.endDate, stops: [], expenses: [] };
-      const next = { ...dated, name: data.name.trim(), currency: data.currency, budget };
-      const problem = core.tripProblem(next);
+      const problem = goal.problem();
       if (problem) return problem;
+      const dated = trip ? core.withDates(trip, data.startDate, data.endDate) : { id, startDate: data.startDate, endDate: data.endDate, stops: [], expenses: [] };
+      const { place: _, cover, theme, by, photo: __, ...rest } = dated;
+      const [own] = photo.ids();
+      const next = {
+        ...rest, name: data.name.trim(), currency: data.currency, budget, ...(goal.place() && { place: goal.place() }),
+        ...(data.cover && { cover: data.cover }), ...(data.theme && data.theme !== THEMES[0].key && { theme: data.theme }), ...(data.by && { by: data.by }), ...(own && { photo: own }),
+      };
+      const wrong = core.tripProblem(next);
+      if (wrong) return wrong;
       if (trip) return commitTrip(next);
       const error = commit({ ...state, trips: [...state.trips, next] });
       if (!error) go(next, openingDay(next), 'plan');
@@ -80,7 +138,7 @@ export function editTrip(trip) {
     remove: trip && {
       confirm: `確定刪除整趟旅程（${trip.stops.length} 個景點、${trip.expenses.length} 筆花費）`,
       run: () => {
-        const error = commitUndoable({ ...state, trips: state.trips.filter((t) => t.id !== trip.id) }, `已刪除「${trip.name}」`);
+        const error = throwAway(trip);
         if (!error) goHome();
         return error;
       },
@@ -88,35 +146,118 @@ export function editTrip(trip) {
   });
 }
 
+// Where the trip goes: it opens the map there, helps the search, and tells the currency and emergency numbers.
+function destination(start, onChoose) {
+  let place = start;
+  const name = field('目的地（可不填）', 'goal', start?.name ?? '', { maxLength: 80, placeholder: '城市或國家，例如：東京', autocomplete: 'off' });
+  const input = name.querySelector('input');
+  const status = h('p', { role: 'status', className: 'hint' });
+  const results = h('ul');
+  const choose = (found) => {
+    place = { name: found.name, lat: found.lat, lng: found.lng, ...(found.country && { country: found.country }), ...(found.box && { box: found.box }) };
+    input.value = found.name;
+    results.replaceChildren();
+    status.textContent = [`已選：${found.detail}。`, onChoose(place)].join('');
+  };
+  const find = h('button', { type: 'button', className: 'soft', onclick: async () => {
+    const query = input.value.trim();
+    if (!query) { status.textContent = '先輸入城市或國家。'; return; }
+    find.disabled = true;
+    status.textContent = '正在找。';
+    let problem = '';
+    const places = await findDestination(query).catch((error) => { problem = error.message; return null; });
+    find.disabled = false;
+    if (query !== input.value.trim()) return;
+    if (places?.length === 1) { choose(places[0]); return; }
+    status.textContent = places ? (places.length ? '點一下，選這個地方：' : '找不到這個地方，換個寫法試試。') : /[一-鿿]/.test(problem) ? problem : '現在查不到，請檢查網路。目的地可以之後再填。';
+    results.replaceChildren(...(places ?? []).map((found) => h('li', {}, h('button', { type: 'button', onclick: () => choose(found) }, h('b', {}, icon('now')), h('span', {}, h('strong', {}, found.name), found.detail)))));
+  } }, '找');
+  input.addEventListener('input', () => { if (place && input.value.trim() !== place.name) { place = null; status.textContent = ''; } results.replaceChildren(); });
+  // Enter looks it up instead of sending the whole form.
+  input.addEventListener('keydown', (event) => { if (event.key === 'Enter' && input.value.trim() && !place) { event.preventDefault(); find.click(); } });
+  return {
+    node: h('div', { className: 'place goal' }, h('div', { className: 'with-button' }, name, find), status, results),
+    place: () => place,
+    problem: () => (input.value.trim() && !place ? '目的地還沒選好。按「找」選一個，或先清空。' : null),
+  };
+}
+
 export function pasteLink() {
   openForm({
     title: '貼上朋友的連結', submit: '打開', typing: true,
     body: [h('label', {}, '連結', h('textarea', { name: 'link', rows: 3, autofocus: true, placeholder: '在聊天裡複製連結，貼在這裡' }))],
     save({ link }) {
-      const [, data] = link.match(/#\/join\/([\w-]+)/) ?? [];
+      const [, kind, data] = link.match(/#\/(join|view)\/([\w-]+)/) ?? [];
       if (!data) return '這不是行程線的分享連結。';
-      openShared(data);
+      openShared(data, { onlyLook: kind === 'view' });
       return null;
     },
   });
 }
 
 // Someone sent a link: show what is in it before anything is saved.
-export async function openShared(data) {
+export async function openShared(data, { onlyLook = false } = {}) {
   let trip;
   try { trip = await decodeTrip(data, newId); } catch (error) { toast(error.message); return; }
   const twin = state.trips.some((t) => t.name === trip.name && t.startDate === trip.startDate);
   openSheet(trip.name, [
     h('p', {}, `朋友傳來一趟旅程。${dateRange(trip)}，${trip.stops.length} 個景點${trip.stops.some((s) => s.note) ? '，含備註' : ''}。`),
     routeMap(trip),
-    twin ? h('p', { className: 'hint' }, '你已經有一趟同名、同一天出發的旅程。加入後會變成兩趟，不會蓋掉原本的。') : null,
+    reading(trip),
+    twin && !onlyLook ? h('p', { className: 'hint' }, '你已經有一趟同名、同一天出發的旅程。加入後會變成兩趟，不會蓋掉原本的。') : null,
     // iPhones never open a link in the app on the home screen, and that keeps its trips apart from Safari's.
-    onIPhone() && !installed() ? h('p', { className: 'hint' }, '主畫面已經有行程線的話，請在聊天裡複製這個連結，再到主畫面的行程線按「貼上朋友的連結」。') : null,
-    h('div', { className: 'actions' }, h('button', { type: 'button', className: 'primary', onclick: () => {
+    !onlyLook && onIPhone() && !installed() ? h('p', { className: 'hint' }, '主畫面已經有行程線的話，請在聊天裡複製這個連結，再到主畫面的行程線按「貼上朋友的連結」。') : null,
+    onlyLook ? null : h('div', { className: 'actions' }, h('button', { type: 'button', className: 'primary', onclick: () => {
       $dialog.close();
       const error = commit({ ...state, trips: [...state.trips, trip] });
       if (error) toast(error);
       else go(trip, openingDay(trip), 'plan');
     } }, '加進我的旅程')),
-  ], '不用了');
+  ], onlyLook ? '看完了' : '不用了');
+}
+
+// The whole plan to read, day by day.
+const reading = (trip) => h('details', { className: 'extra', open: trip.stops.length <= 12 }, h('summary', {}, '每天的行程'), ...core.tripDays(trip).map((date, i) => {
+  const stops = trip.stops.filter((s) => s.date === date);
+  return stops.length ? h('section', {}, h('h3', {}, `第 ${i + 1} 天 ${dayLabel(date)}`), h('ol', { className: 'reading' }, ...stops.map((s) => h('li', {}, h('time', {}, s.time), h('span', {}, h('strong', {}, s.name), s.note ? h('small', {}, ...linked(s.note)) : null))))) : null;
+}).filter(Boolean));
+
+// Drawn first, sent with a second tap: phones only open the share menu straight from a tap.
+async function makePictures(trip) {
+  openSheet('做成圖片', [h('p', { role: 'status' }, '正在畫圖，請等一下。')], '取消');
+  const sheet = $dialog.firstChild;
+  try {
+    const { tripPictures } = await import('./poster.js');
+    if (trip.photo) await photoReady(trip.photo);
+    const pictures = await tripPictures(trip, { look: printLook(trip) });
+    if ($dialog.open && $dialog.firstChild === sheet) offerFiles('行程圖片', pictures.map(({ name, blob }) => new File([blob], name, { type: blob.type })), true);
+  } catch { if ($dialog.open && $dialog.firstChild === sheet) { $dialog.close(); toast('這支手機畫不出圖片，可以改傳文字版。'); } }
+}
+// Codes, phone numbers and the door code are for the bag, not for everybody.
+function askBooklet(trip) {
+  openSheet('做成 PDF 手冊', [menu(
+    ['傳給別人', '每天的行程和備註', () => makeBooklet(trip, ['plan'])],
+    ['自己帶著', '再加上訂位代號、清單、聯絡人和重要資訊', () => makeBooklet(trip, ['plan', 'bookings', 'checklist', 'contacts'])],
+  )]);
+}
+async function makeBooklet(trip, parts) {
+  openSheet('做成 PDF 手冊', [h('p', { role: 'status' }, '正在排版，天數多的話要等幾秒。')], '取消');
+  const sheet = $dialog.firstChild;
+  try {
+    const { tripBooklet } = await import('./poster.js');
+    if (trip.photo) await photoReady(trip.photo);
+    const blob = await tripBooklet(trip, { parts, look: printLook(trip) });
+    if ($dialog.open && $dialog.firstChild === sheet) offerFiles('旅遊手冊', [new File([blob], `${trip.name}.pdf`, { type: 'application/pdf' })], false, parts.length > 1 ? '排好了。裡面有訂位代號和重要資訊，留著自己用就好。' : '排好了。只有每天的行程，可以傳給別人。');
+  } catch { if ($dialog.open && $dialog.firstChild === sheet) { $dialog.close(); toast('這支手機做不出 PDF，可以改用圖片或文字版。'); } }
+}
+function offerFiles(title, files, show, words = '') {
+  const urls = files.map((file) => URL.createObjectURL(file));
+  $dialog.addEventListener('close', () => setTimeout(() => urls.forEach((url) => URL.revokeObjectURL(url)), 60000), { once: true });
+  const shares = onPhone() && navigator.canShare?.({ files });
+  openSheet(title, [
+    show ? h('div', { className: 'pictures' }, ...urls.map((url, i) => h('img', { src: url, alt: `行程圖片第 ${i + 1} 張` }))) : h('p', {}, words),
+    h('div', { className: 'actions' },
+      shares ? h('button', { type: 'button', className: 'primary', onclick: () => navigator.share({ files }).catch(() => { /* closed */ }) }, '傳出去') : null,
+      ...files.map((file, i) => h('a', { className: shares ? 'outline' : 'primary', href: urls[i], download: file.name }, files.length > 1 ? `存第 ${i + 1} 張` : '存起來'))),
+  ]);
 }

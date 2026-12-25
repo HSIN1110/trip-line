@@ -1,0 +1,71 @@
+/* Charts on the budget page. Amounts and names are always in words beside the shapes; colour only helps. */
+.charts { position: relative; margin: 14px 0 0; }
+.charts + .charts { margin-top: 28px; }
+.charts figcaption { font-weight: 700; }
+.charts svg { display: block; overflow: visible; }
+.charts text { fill: var(--muted); font: 12px var(--figure); }
+
+/* What it went on */
+.charts-side { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px 14px; margin-top: 8px; }
+.charts-ring { display: grid; flex: none; place-items: center; width: 134px; }
+.charts-ring > * { grid-area: 1 / 1; }
+.charts-ring > svg { width: 100%; }
+/* The filter below lifts the ring in front of whatever is not positioned. */
+.charts-signs { position: relative; }
+.charts-signs circle { fill: var(--paper); }
+.charts-signs .charts-none { fill: none; stroke: var(--rule); stroke-width: 14; }
+.charts .charts-signs text { fill: var(--ink); font: 700 12px var(--text); }
+.charts-ring p { display: grid; max-width: 78px; text-align: center; }
+.charts-ring small { color: var(--muted); font-size: 12px; line-height: 1.4; }
+.charts-ring b { font-family: var(--figure); line-height: 1.15; white-space: nowrap; }
+.charts-parts { flex: 1 1 150px; max-width: 360px; }
+.charts-parts table { width: 100%; border-collapse: collapse; }
+.charts-parts th, .charts-parts td { padding: 3px 0 3px 6px; font-weight: 400; vertical-align: baseline; text-align: right; white-space: nowrap; }
+.charts-parts th { width: 99%; padding-left: 0; text-align: left; }
+.charts-parts i { display: inline-block; width: 12px; height: 12px; margin-right: 7px; border-radius: 50%; forced-color-adjust: none; }
+.charts-parts td { color: var(--muted); font: 13px/1.6 var(--figure); font-variant-numeric: tabular-nums; }
+.charts-parts b { color: var(--ink); font-size: 16px; }
+
+/* How much each day */
+.charts-now { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; color: var(--muted); font-size: 14px; }
+.charts-now b { color: var(--ink); font: 700 20px/1.4 var(--figure); overflow-wrap: anywhere; }
+.charts-days { display: flex; gap: 8px; margin-top: 6px; }
+.charts-axis { display: flex; flex: none; flex-direction: column; justify-content: space-between; margin-top: 8px; color: var(--muted); font: 12px var(--figure); text-align: right; }
+.charts-axis span { height: 0; line-height: 0; white-space: nowrap; }
+.charts-scroll { flex: 1; min-width: 0; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; border-radius: 8px; scrollbar-width: thin; scrollbar-color: var(--field) transparent; }
+.charts-scroll:focus-visible { outline-offset: -3px; }
+.charts-plot { width: 100%; }
+.charts-plot rect { fill: var(--wash); }
+.charts-plot path { fill: var(--action); }
+.charts-plot circle { fill: var(--paper); stroke: var(--field); stroke-width: 2.5; }
+.charts-grid { stroke: var(--rule); }
+.charts-track { stroke: var(--rule); stroke-width: 4; }
+/* The paper between the dashes keeps the line visible across the bars. */
+.charts-halo { stroke: var(--paper); stroke-width: 2; }
+.charts-limit { stroke: var(--muted); stroke-width: 2; stroke-dasharray: 6 4; }
+.charts-today circle { stroke: var(--action); }
+.charts-picked circle { fill: var(--action); stroke: var(--action); }
+.charts .charts-today text, .charts .charts-picked text { fill: var(--ink); font-weight: 700; }
+.charts-note { color: var(--muted); font-size: 13px; }
+
+/* How much of the budget is gone */
+.charts-gauge { --charts-line: var(--action); margin: 14px 0 10px; }
+.charts-near { --charts-line: var(--signal); }
+.charts-over { --charts-line: var(--danger); }
+.charts-gauge figcaption { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; font-weight: 400; }
+.charts-gauge span { margin-left: auto; color: var(--charts-line); font-weight: 700; }
+.charts-gauge b { font: 700 22px/1.4 var(--figure); }
+.charts-gauge svg { width: calc(100% - 21px); margin: 4px 13px 0 8px; }
+.charts-ahead { stroke: var(--field); stroke-width: 3; }
+.charts-used, .charts-beyond { stroke: var(--charts-line); stroke-width: 8; }
+.charts-used { stroke-linecap: round; }
+.charts-beyond { stroke-dasharray: 5 4; }
+.charts-end { fill: var(--paper); stroke: var(--ink); stroke-width: 3.5; }
+.charts-here { fill: var(--charts-line); stroke: var(--paper); stroke-width: 2.5; paint-order: stroke; }
+.charts-gauge p { color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
+
+/* A page enlarged to 200% */
+@media (max-width: 260px) { .charts-parts td { white-space: normal; overflow-wrap: anywhere; } }
+
+/* More light keeps the colours as far apart as they are on white; mixing them with white would not. */
+@media (prefers-color-scheme: dark) { .charts-loop, .charts-parts i { filter: brightness(1.75) saturate(.85); } }

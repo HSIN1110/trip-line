@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="420" viewBox="0 0 880 420">
+<defs>
+<radialGradient id="sky" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate(640 280) scale(620 268)"><stop stop-color="#fff0d0"/><stop offset=".5" stop-color="#feebdf"/><stop offset="1" stop-color="#fde6e3"/></radialGradient>
+<g id="tier"><path fill="#c9573f" d="M-36 24h72v24h-72z"/><path fill="#fdeedb" d="M-31 32h19v11h-19zm43 0h19v11H12z"/><path fill="#7c2f2b" d="M-6 30H6v16H-6z"/><path fill="#33274a" d="M-68 22H68l-22 9h-92zM-46 45h92v4h-92z"/><path fill="#514067" d="M-20-2C-28 11-50 17-80 16q8 6 0 6 40 4 80 4t80-4q-8 0 0-6C50 17 28 11 20-2z"/></g>
+<path id="bloom" fill="currentColor" d="M-46 18c-26-2-28-32-6-38-2-24 28-34 42-16 14-20 46-12 46 12 24-2 32 28 12 40-10 14-34 12-42 2-14 12-42 12-52 0z"/>
+<g id="house"><path fill="#fdeedb" d="M4 24h102v38H4z"/><path stroke="#8d5b52" stroke-width="20" stroke-dasharray="3 3" d="M12 44h32m22 0h32"/><path fill="#d9694c" d="M47 30h16v15H47z"/><path fill="#5d4a70" d="M-8 26Q12 20 18 0h74q6 20 26 26z"/><path stroke="#7d6890" stroke-width="3" d="M15 1h80M8 17h94"/></g>
+</defs>
+<path fill="url(#sky)" d="M0 0h880v320H0z"/>
+<circle fill="#ff9d87" cx="684" cy="136" r="68"/>
+<path fill="#f3cbd1" d="M0 304q90-36 170-22 70-46 160-20 90-70 190-24 80-60 180-10 90-24 180 30v162H0z"/>
+<path fill="#e3a9bb" d="M30 420q190-108 390-114 60-50 140-20 90-40 170 6 80-20 150 16v112H210z"/>
+<g color="#f0a0b3"><use href="#bloom" x="486" y="300"/><use href="#bloom" x="730" y="290"/><use href="#bloom" transform="translate(810 284) scale(1.2)"/></g>
+<path stroke="#514067" stroke-width="12" stroke-dasharray="3 4" d="M600 104V72"/><path fill="#514067" d="M598 106V50h4v56z"/><circle fill="#d9694c" cx="600" cy="54" r="5"/>
+<use href="#tier" transform="translate(600 258)"/><use href="#tier" transform="translate(600 215) scale(.93)"/><use href="#tier" transform="translate(600 176) scale(.86)"/><use href="#tier" transform="translate(600 140) scale(.79)"/><use href="#tier" transform="translate(600 107) scale(.72)"/>
+<g color="#f8bfca"><use href="#bloom" x="540" y="316"/><use href="#bloom" x="668" y="312"/><use href="#bloom" transform="translate(430 326) scale(.8)"/></g>
+<use href="#house" x="368" y="324"/><use href="#house" x="608" y="320"/><use href="#house" x="726" y="326"/><use href="#house" x="844" y="318"/><use href="#house" x="488" y="328"/>
+<path fill="#e8c3bd" d="M0 402q240-22 460-22h420v40H0z"/><path stroke="#8a6a7f" stroke-width="3" d="M0 397q300-6 460-6h420M0 407q300-7 460-7h420" fill="none"/>
+<g transform="translate(470 336)"><path stroke="#33274a" stroke-width="2.5" fill="none" d="M52-1l14-14 14 14M40-16h52"/><path fill="#33274a" d="M10 48h112v8H10z"/><path fill="#fdeedb" d="M4 6h124q6 0 6 6v18H-2V12q0-6 6-6z"/><path fill="#2f7364" d="M-2 28h136v16q0 6-6 6H4q-6 0-6-6zM2 7q0-6 8-6h112q8 0 8 6z"/><path stroke="#3a4a5c" stroke-width="14" stroke-dasharray="16 5" d="M22 19h100"/><path fill="#33274a" d="M4 11h13v32H4zM118 11h12v13h-12z"/><circle fill="#ffd98a" cx="128" cy="36" r="4"/><path stroke="#fdeedb" stroke-width="2" d="M20 33h114"/><path stroke="#241b36" stroke-width="11" stroke-linecap="round" stroke-dasharray="0 16" d="M26 56h17m48 0h17"/></g>
+<path fill="#3c2d4d" d="M880 380q-110 2-190 40h190zM0 396q70-6 120 24H0zM880 32q-66 8-100 46l-44 12 48-2q44-26 96-26z"/>
+<g color="#ee8ba3"><use href="#bloom" transform="translate(838 372) scale(.9)"/><use href="#bloom" transform="translate(24 392) scale(.9)"/><use href="#bloom" transform="translate(772 86) scale(.5)"/><use href="#bloom" transform="translate(852 46) scale(.7)"/></g>
+<g color="#f8bfca"><use href="#bloom" transform="translate(770 394) scale(.7)"/><use href="#bloom" transform="translate(872 400) scale(.8)"/><use href="#bloom" transform="translate(84 410) scale(.6)"/><use href="#bloom" transform="translate(812 70) scale(.46)"/><use href="#bloom" transform="translate(744 100) scale(.3)"/></g>
+<path stroke="#ee8ba3" stroke-width="6" stroke-linecap="round" d="M700 214l3 2M520 96l3-2M456 170l3 2M396 118l3-2M744 172l3 1M480 232l3-2M340 214l3 2M660 60l3 2"/>
+</svg>

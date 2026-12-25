@@ -1,4 +1,4 @@
-// The free public services: place search, weather, exchange rates. The plan itself never leaves the device.
+// Two of the free public services: weather and exchange rates. The plan itself never leaves the device.
 import * as core from './core.js';
 
 const WEATHER = 'trip-line-weather';
@@ -19,20 +19,6 @@ async function ask(url) {
   return response.json();
 }
 const withQuery = (url, query) => `${url}?${new URLSearchParams(query)}`;
-
-let lastSearch = 0;
-const found = new Map();
-export async function searchPlaces(query) {
-  if (found.has(query)) return found.get(query);
-  // Nominatim allows at most one request per second.
-  const wait = lastSearch + 1100 - Date.now();
-  lastSearch = Date.now() + Math.max(0, wait);
-  if (wait > 0) await new Promise((resolve) => { setTimeout(resolve, wait); });
-  const answer = await ask(withQuery('https://nominatim.openstreetmap.org/search', { q: query, format: 'jsonv2', limit: '5', 'accept-language': 'zh-TW,zh,en' }));
-  const places = answer.map((p) => ({ name: p.name || p.display_name.split(',')[0], detail: p.display_name, lat: Number(p.lat), lng: Number(p.lon) }));
-  found.set(query, places);
-  return places;
-}
 
 // WMO weather codes, up to and including each number.
 const SKIES = [[0, '晴', 'sun'], [1, '大致晴朗', 'sun'], [2, '晴時多雲', 'partly'], [3, '陰天', 'cloud'], [48, '有霧', 'fog'], [57, '毛毛雨', 'rain'], [67, '下雨', 'rain'], [77, '下雪', 'snow'], [82, '陣雨', 'rain'], [86, '陣雪', 'snow'], [99, '雷雨', 'thunder']];
@@ -65,10 +51,10 @@ export async function freshWeather(spot, date, today) {
   return knownWeather(spot, date);
 }
 
-// Null when the currency needs no converting, or no rate has been seen yet.
-export function inHome(amount, currency) {
-  const rate = recall(RATES).rates?.[currency];
-  return currency === HOME || !(rate > 0) ? null : Math.round(amount / 10 ** core.DECIMALS[currency] / rate);
+// What one unit of a currency is worth in another. Null when no rate has been seen yet.
+export function crossRate(from, to) {
+  const { rates } = recall(RATES);
+  return rates?.[from] > 0 && rates[to] > 0 ? rates[to] / rates[from] : null;
 }
 export const ratesDate = () => recall(RATES).at ?? 0;
 

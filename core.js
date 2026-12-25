@@ -1,6 +1,9 @@
 export const CATEGORIES = ['交通', '住宿', '餐飲', '門票', '購物', '其他'];
 export const KINDS = ['景點', '餐飲', '住宿', '交通', '購物'];
 export const DECIMALS = { TWD: 0, JPY: 0, KRW: 0, USD: 2, EUR: 2, GBP: 2, HKD: 2, CNY: 2, THB: 2, SGD: 2 };
+export const METHODS = ['現金', '信用卡', '電子支付', '交通卡', '其他'];
+export const MOVES = ['walk', 'bike', 'car', 'transit'];
+export const BOOKINGS = ['航班', '火車', '住宿', '租車', '餐廳', '票券', '其他'];
 export const MAX_DAYS = 60;
 const MAX_AMOUNT = 1e12;
 const DAY_MS = 86400000;
@@ -59,13 +62,18 @@ export function movedEnd({ startDate, endDate }, newStart) {
   return new Date(utc(endDate) + utc(newStart) - utc(startDate)).toISOString().slice(0, 10);
 }
 
+// Bookings stay on the date they were made for, whatever happens to the plan.
 export function withDates(trip, startDate, endDate) {
   const from = tripDays(trip);
   const to = tripDays({ startDate, endDate });
   const next = { ...trip, startDate, endDate };
   if (from.length !== to.length) return next;
   const shift = (item) => ({ ...item, date: to[from.indexOf(item.date)] });
-  return { ...next, stops: trip.stops.map(shift), expenses: trip.expenses.map(shift) };
+  const later = daysBetween(trip.startDate, startDate);
+  return {
+    ...next, stops: trip.stops.map(shift), expenses: trip.expenses.map(shift), ...(trip.diary && { diary: trip.diary.map(shift) }),
+    ...(trip.checklist && { checklist: trip.checklist.map((item) => (item.due ? { ...item, due: addDays(item.due, later) } : item)) }),
+  };
 }
 
 export function parseAmount(text, currency) {
@@ -106,18 +114,39 @@ export function budgetSummary(trip) {
   return { spent, remaining: trip.budget - spent, byCategory };
 }
 
+// Who carries how much of an expense, in the smallest unit: as agreed, or evenly. It always adds up to the amount.
+export function sharesOf({ id, amount, shares, sharedBy }, people) {
+  if (shares) return new Map(shares.map((share) => [share.id, share.amount]));
+  const among = sharedBy ?? people;
+  // What does not divide evenly falls to someone else each time, whatever happens to the other expenses.
+  const turn = [...id].reduce((sum, char) => sum + char.charCodeAt(0), 0);
+  return new Map(among.map((person, i) => [person, Math.floor(amount / among.length) + ((i + turn) % among.length < amount % among.length ? 1 : 0)]));
+}
+
+// What each person paid for, what they used themselves, and on what.
+export function personStats(trip) {
+  const people = (trip.people ?? []).map((p) => p.id);
+  const net = balances(trip);
+  return (trip.people ?? []).map(({ id, name }) => {
+    const own = trip.expenses.filter((e) => e.paidBy).map((e) => ({ category: e.category, amount: sharesOf(e, people).get(id) ?? 0 }));
+    const sum = (list) => list.reduce((total, e) => total + e.amount, 0);
+    return {
+      id, name, paid: sum(trip.expenses.filter((e) => e.paidBy === id)), share: sum(own), net: net.get(id),
+      byCategory: CATEGORIES.map((category) => ({ category, amount: sum(own.filter((e) => e.category === category)) })).filter((row) => row.amount),
+    };
+  });
+}
+
 // How much each person is owed (above zero) or owes (below), in the smallest unit. It always adds up to zero.
 export function balances(trip) {
   const people = (trip.people ?? []).map((p) => p.id);
   const net = new Map(people.map((id) => [id, 0]));
   const add = (id, amount) => net.set(id, net.get(id) + amount);
-  trip.expenses.forEach(({ id: expense, amount, paidBy, sharedBy = people }) => {
-    if (!paidBy) return;
-    add(paidBy, amount);
-    // What does not divide evenly falls to someone else each time, whatever happens to the other expenses.
-    const turn = [...expense].reduce((sum, char) => sum + char.charCodeAt(0), 0);
-    sharedBy.forEach((id, i) => add(id, -Math.floor(amount / sharedBy.length) - ((i + turn) % sharedBy.length < amount % sharedBy.length ? 1 : 0)));
-  });
+  for (const expense of trip.expenses) {
+    if (!expense.paidBy) continue;
+    add(expense.paidBy, expense.amount);
+    for (const [id, amount] of sharesOf(expense, people)) add(id, -amount);
+  }
   for (const { from, to, amount } of trip.payments ?? []) { add(from, amount); add(to, -amount); }
   return net;
 }
@@ -157,13 +186,34 @@ export function placeStop(stops, id, index) {
   return stops.map((s) => (s.date === stop.date ? day.shift() : s));
 }
 
-// The same plan for another time: no money, no ticks.
-export function copyTrip({ payments, ...trip }, newId) {
-  const fresh = ({ done, ...item }) => ({ ...item, id: newId() });
+// The same thing again, not yet visited, ticked or due.
+const fresh = (newId) => ({ done, photos, due, ...item }) => ({ ...item, id: newId() });
+
+// The same plan for another time: no money, ticks, bookings or memories.
+export function copyTrip({ payments, bookings, diary, photo, ...trip }, newId) {
+  const again = fresh(newId);
+  const lists = ['people', 'checklist', 'ideas', 'contacts'].filter((key) => trip[key]);
   return {
-    ...trip, id: newId(), name: `${trip.name}（複本）`, expenses: [], stops: trip.stops.map(fresh),
-    ...(trip.people && { people: trip.people.map(fresh) }), ...(trip.checklist && { checklist: trip.checklist.map(fresh) }),
+    ...trip, id: newId(), name: `${trip.name}（複本）`, expenses: [], stops: trip.stops.map(again),
+    ...Object.fromEntries(lists.map((key) => [key, trip[key].map(again)])),
   };
+}
+
+// Copies of some stops on another day, among what is there already.
+export function copyStops(trip, stops, date, newId) {
+  const copies = stops.map((stop) => ({ ...fresh(newId)(stop), date }));
+  return { ...trip, stops: copies.reduce(saveStop, trip.stops) };
+}
+
+// A place kept for later has no day or time yet.
+export function planIdea({ ideas, ...trip }, id, date) {
+  const idea = ideas.find((i) => i.id === id);
+  const rest = ideas.filter((i) => i !== idea);
+  return { ...trip, ...(rest.length && { ideas: rest }), stops: saveStop(trip.stops, { ...idea, date, time: '' }) };
+}
+export function keepForLater(trip, id) {
+  const { date, time, done, by, ride, photos, ...idea } = trip.stops.find((s) => s.id === id);
+  return { ...trip, stops: trip.stops.filter((s) => s.id !== id), ideas: [...(trip.ideas ?? []), idea] };
 }
 
 export function moveStop(stops, id, step) {
@@ -204,6 +254,14 @@ export function saveStop(stops, stop) {
 const fail = (message) => { throw new Error(message); };
 const isText = (value) => typeof value === 'string';
 const isId = (value) => isText(value) && /^[\w-]+$/.test(value);
+const isClock = (value) => isText(value) && /^([01]\d|2[0-3]):[0-5]\d$/.test(value);
+const isWord = (value) => isText(value) && /^[a-z]{1,20}$/.test(value);
+const isCountry = (value) => isText(value) && /^[A-Z]{2}$/.test(value);
+const isLink = (value) => isText(value) && /^https?:\/\/\S+$/i.test(value) && value.length <= 500;
+const isSpot = (raw) => Number.isFinite(raw.lat) && Number.isFinite(raw.lng) && Math.abs(raw.lat) <= 90 && Math.abs(raw.lng) <= 180;
+const within = (low, high) => (value) => Number.isInteger(value) && value >= low && value <= high;
+const isMinutes = within(1, 1440);
+const isSet = (value, test) => Array.isArray(value) && value.length > 0 && new Set(value).size === value.length && value.every(test);
 const isMoney = (value) => Number.isInteger(value) && value >= 0 && value <= MAX_AMOUNT;
 
 // Fields added later are optional, so older backups and files from the original app stay valid.
@@ -214,18 +272,70 @@ function extras(raw, readers) {
 const must = (value, ok, message) => (ok ? value : fail(message));
 const each = (read, message) => (list) => must(list, Array.isArray(list), message).map(read);
 
-function parseStop(raw) {
-  if (!raw || !isId(raw.id) || !isDate(raw.date) || !isText(raw.name) || !raw.name.trim() || !isText(raw.note)) fail('景點資料不完整。');
-  if (!isText(raw.time) || !/^(([01]\d|2[0-3]):[0-5]\d)?$/.test(raw.time)) fail('景點時間格式不對。');
-  const located = raw.lat !== null || raw.lng !== null;
-  if (located && !(Number.isFinite(raw.lat) && Number.isFinite(raw.lng) && Math.abs(raw.lat) <= 90 && Math.abs(raw.lng) <= 180)) fail('景點座標不對。');
+const parsePhotos = (ids) => must(ids, isSet(ids, isId), '照片資料不對。');
+
+// What a place is like, whether or not it has a day yet.
+function parsePlace(raw) {
+  if (!raw || !isId(raw.id) || !isText(raw.name) || !raw.name.trim() || !isText(raw.note)) fail('景點資料不完整。');
+  if ((raw.lat !== null || raw.lng !== null) && !isSpot(raw)) fail('景點座標不對。');
   return {
-    id: raw.id, date: raw.date, time: raw.time, name: raw.name, lat: raw.lat, lng: raw.lng, note: raw.note,
+    id: raw.id, name: raw.name, lat: raw.lat, lng: raw.lng, note: raw.note,
     ...extras(raw, {
       kind: (kind) => must(kind, KINDS.includes(kind), '景點類型不對。'),
-      done: (done) => must(done, done === true, '景點狀態不對。'),
+      stay: (stay) => must(stay, isMinutes(stay), '停留時間不對。'),
+      open: (open) => must(open, isClock(open), '營業時間不對。'),
+      close: (close) => must(close, isClock(close), '營業時間不對。'),
+      shut: (days) => must(days, isSet(days, within(0, 6)), '公休日不對。'),
+      url: (url) => must(url, isLink(url), '景點網址不對。'),
+      country: (code) => must(code, isCountry(code), '景點的國家不對。'),
     }),
   };
+}
+
+function parseStop(raw) {
+  const { id, ...place } = parsePlace(raw);
+  if (!isDate(raw.date)) fail('景點資料不完整。');
+  if (raw.time !== '' && !isClock(raw.time)) fail('景點時間格式不對。');
+  return {
+    id, date: raw.date, time: raw.time, ...place,
+    ...extras(raw, {
+      done: (done) => must(done, done === true, '景點狀態不對。'),
+      by: (by) => must(by, MOVES.includes(by), '交通方式不對。'),
+      ride: (ride) => must(ride, isMinutes(ride), '交通時間不對。'),
+      photos: parsePhotos,
+    }),
+  };
+}
+
+const optional = (test, message) => (value) => must(value, test(value), message);
+
+function parseBooking(raw) {
+  if (!raw || !isId(raw.id) || !BOOKINGS.includes(raw.kind) || !isText(raw.title) || !raw.title.trim()) fail('訂位資料不完整。');
+  const date = optional(isDate, '訂位日期不對。');
+  const time = optional(isClock, '訂位時間不對。');
+  const text = optional(isText, '訂位資料不完整。');
+  return { id: raw.id, kind: raw.kind, title: raw.title, ...extras(raw, { code: text, date, time, endDate: date, endTime: time, from: text, to: text, phone: text, url: optional(isLink, '訂位網址不對。'), note: text }) };
+}
+
+function parseContact(raw) {
+  if (!raw || !isId(raw.id) || !isText(raw.name) || !raw.name.trim() || !isText(raw.phone) || !raw.phone.trim()) fail('聯絡人資料不完整。');
+  return { id: raw.id, name: raw.name, phone: raw.phone };
+}
+
+function parseDestination(raw) {
+  if (!raw || !isText(raw.name) || !raw.name.trim() || !isSpot(raw)) fail('目的地資料不對。');
+  return {
+    name: raw.name, lat: raw.lat, lng: raw.lng,
+    ...extras(raw, {
+      country: optional(isCountry, '目的地資料不對。'),
+      box: optional((box) => Array.isArray(box) && box.length === 4 && box.every(Number.isFinite), '目的地資料不對。'),
+    }),
+  };
+}
+
+function parseDiary(list) {
+  must(list, Array.isArray(list) && list.every((day) => day && isDate(day.date) && isText(day.text)) && new Set(list.map((day) => day.date)).size === list.length, '日記資料不對。');
+  return list.map((day) => ({ date: day.date, text: day.text, ...extras(day, { photos: parsePhotos }) }));
 }
 
 function parsePerson(raw) {
@@ -235,7 +345,15 @@ function parsePerson(raw) {
 
 function parseItem(raw) {
   if (!raw || !isId(raw.id) || !isText(raw.text) || !raw.text.trim()) fail('清單資料不完整。');
-  return { id: raw.id, text: raw.text, ...extras(raw, { done: (done) => must(done, done === true, '清單狀態不對。') }) };
+  return {
+    id: raw.id, text: raw.text,
+    ...extras(raw, {
+      done: optional((done) => done === true, '清單狀態不對。'),
+      group: optional((group) => isText(group) && group.trim() !== '', '清單分類不對。'),
+      count: optional(within(2, 999), '清單數量不對。'),
+      due: optional(isDate, '清單期限不對。'),
+    }),
+  };
 }
 
 function parsePayment(raw, people) {
@@ -249,7 +367,20 @@ function parseExpense(raw, people) {
     id: raw.id, date: raw.date, category: raw.category, amount: raw.amount, note: raw.note,
     ...extras(raw, {
       paidBy: (id) => must(id, people.includes(id), '付錢的人不在同行名單裡。'),
-      sharedBy: (ids) => must(ids, Array.isArray(ids) && ids.length > 0 && new Set(ids).size === ids.length && ids.every((id) => people.includes(id)), '分帳的人不在同行名單裡。'),
+      sharedBy: (ids) => must(ids, isSet(ids, (id) => people.includes(id)), '分帳的人不在同行名單裡。'),
+      shares: (list) => {
+        const fits = Array.isArray(list) && isSet(list.map((share) => share?.id), (id) => people.includes(id)) && list.every((share) => isMoney(share.amount) && share.amount > 0)
+          && list.reduce((sum, share) => sum + share.amount, 0) === raw.amount;
+        return must(list, fits, '分帳的金額加起來不對。').map(({ id, amount }) => ({ id, amount }));
+      },
+      method: optional((method) => METHODS.includes(method), '付款方式不對。'),
+      // The amount above stays in the trip's money; this is what was really handed over, at the rate of that moment.
+      foreign: (foreign) => {
+        const fits = foreign && Object.hasOwn(DECIMALS, String(foreign.currency)) && isMoney(foreign.amount) && foreign.amount > 0 && Number.isFinite(foreign.rate) && foreign.rate > 0;
+        must(foreign, fits, '外幣資料不對。');
+        return { currency: foreign.currency, amount: foreign.amount, rate: foreign.rate };
+      },
+      photos: parsePhotos,
     }),
   };
 }
@@ -267,6 +398,19 @@ function parseTrip(raw) {
       payments: each((p) => parsePayment(p, ids), '還款資料不完整。'),
       checklist: each(parseItem, '清單資料不完整。'),
       memo: (memo) => must(memo, isText(memo), '重要資訊的格式不對。'),
+      place: parseDestination,
+      cover: optional(isWord, '封面不對。'),
+      photo: optional(isId, '封面照片不對。'),
+      theme: optional(isWord, '旅程顏色不對。'),
+      by: optional((by) => MOVES.includes(by), '交通方式不對。'),
+      ideas: each(parsePlace, '收藏的景點不完整。'),
+      bookings: each(parseBooking, '訂位資料不完整。'),
+      contacts: each(parseContact, '聯絡人資料不完整。'),
+      diary: parseDiary,
+      rates: (rates) => {
+        const list = rates && typeof rates === 'object' && !Array.isArray(rates) ? Object.entries(rates) : null;
+        return Object.fromEntries(must(list, list?.every(([code, rate]) => Object.hasOwn(DECIMALS, code) && Number.isFinite(rate) && rate > 0), '自訂匯率不對。'));
+      },
     }),
   };
   const problem = tripProblem(trip);
@@ -279,7 +423,7 @@ export function parseState(json) {
   try { raw = JSON.parse(json); } catch { fail('這不是有效的備份檔。'); }
   if (raw?.schemaVersion !== 1 || !Array.isArray(raw.trips)) fail('這不是本 app 的備份檔，或版本不支援。');
   const trips = raw.trips.map(parseTrip);
-  const ids = trips.flatMap((t) => [t, ...t.stops, ...t.expenses, ...(t.people ?? []), ...(t.payments ?? []), ...(t.checklist ?? [])]).map((item) => item.id);
+  const ids = trips.flatMap((t) => [t, ...t.stops, ...t.expenses, ...(t.people ?? []), ...(t.payments ?? []), ...(t.checklist ?? []), ...(t.ideas ?? []), ...(t.bookings ?? []), ...(t.contacts ?? [])]).map((item) => item.id);
   if (new Set(ids).size !== ids.length) fail('備份檔裡有重複的資料。');
   return { schemaVersion: 1, trips };
 }

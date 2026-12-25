@@ -34,11 +34,11 @@ export function tripCalendar(trip, now = new Date()) {
   const compact = (value) => value.replace(/[-:]/g, '');
   const stamp = `${compact(now.toISOString().slice(0, 19))}Z`;
   const event = (id, ...lines) => ['BEGIN:VEVENT', `UID:${id}@trip-line`, `DTSTAMP:${stamp}`, ...lines, 'END:VEVENT'];
-  const hourAfter = (date, time) => new Date(Date.parse(`${date}T${time}:00Z`) + 3600000).toISOString().slice(0, 16);
+  const later = (date, time, minutes) => new Date(Date.parse(`${date}T${time}:00Z`) + minutes * 60000).toISOString().slice(0, 16);
   const stops = trip.stops.filter((s) => s.time).flatMap((s) => {
     const start = `${s.date}T${s.time}`;
     const following = trip.stops.filter((o) => o.date === s.date && o.time > s.time).map((o) => `${o.date}T${o.time}`);
-    const end = [hourAfter(s.date, s.time), ...following].sort()[0];
+    const end = s.stay ? later(s.date, s.time, s.stay) : [later(s.date, s.time, 60), ...following].sort()[0];
     return event(s.id, `DTSTART:${compact(start)}00`, `DTEND:${compact(end)}00`, `SUMMARY:${text(s.name)}`,
       ...(s.lat === null ? [] : [`LOCATION:${text(s.name)}`, `GEO:${s.lat.toFixed(6)};${s.lng.toFixed(6)}`]), ...(s.note ? [`DESCRIPTION:${text(s.note)}`] : []),
       'BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:-PT30M', `DESCRIPTION:${text(s.name)}`, 'END:VALARM');
@@ -50,6 +50,9 @@ export function tripCalendar(trip, now = new Date()) {
 
 const MAX_SHARED = 300000;
 const MAX_STOPS = 500;
+const STOP_EXTRAS = ['stay', 'by', 'ride', 'open', 'close', 'shut', 'url', 'country'];
+const TRIP_EXTRAS = ['place', 'cover', 'theme', 'by'];
+const only = (from, keys) => Object.fromEntries(keys.filter((key) => from?.[key] !== undefined).map((key) => [key, from[key]]));
 // No longer than the forms allow, not ending in half an emoji, and without marks that make text read in another direction.
 const cut = (value, most) => (typeof value === 'string' ? value.replace(/[\u202a-\u202e\u2066-\u2069]/g, '').slice(0, most).replace(/[\ud800-\udbff]$/, '') : value);
 async function pass(bytes, stream, limit = Infinity) {
@@ -70,8 +73,15 @@ async function pass(bytes, stream, limit = Infinity) {
 export async function encodeTrip(trip) {
   const days = core.tripDays(trip);
   const near = (degrees) => Number(degrees.toFixed(5));
-  const stops = trip.stops.map((s) => [days.indexOf(s.date), s.time, s.name, s.note, Math.max(0, core.KINDS.indexOf(s.kind)), ...(s.lat === null ? [] : [near(s.lat), near(s.lng)])]);
-  const plain = new TextEncoder().encode(JSON.stringify([1, trip.name, trip.startDate, days.length, trip.currency, stops]));
+  // What came later sits behind the rest, where older versions of the app do not look.
+  const some = (from, keys) => { const found = keys.filter((key) => from[key] !== undefined); return found.length ? Object.fromEntries(found.map((key) => [key, from[key]])) : null; };
+  const stops = trip.stops.map((s) => {
+    const more = some(s, STOP_EXTRAS);
+    const place = s.lat === null ? (more ? [null, null] : []) : [near(s.lat), near(s.lng)];
+    return [days.indexOf(s.date), s.time, s.name, s.note, Math.max(0, core.KINDS.indexOf(s.kind)), ...place, ...(more ? [more] : [])];
+  });
+  const about = some(trip, TRIP_EXTRAS);
+  const plain = new TextEncoder().encode(JSON.stringify([1, trip.name, trip.startDate, days.length, trip.currency, stops, ...(about ? [about] : [])]));
   if (plain.length > MAX_SHARED || stops.length > MAX_STOPS) throw new Error('too large');
   // Not deflate-raw: this one carries a checksum, so an altered link cannot open as another trip.
   const packed = new Uint8Array(await pass(plain, new CompressionStream('deflate')));
@@ -81,12 +91,12 @@ export async function encodeTrip(trip) {
 export async function decodeTrip(text, newId) {
   try {
     const packed = Uint8Array.from(atob(text.replaceAll('-', '+').replaceAll('_', '/')), (char) => char.charCodeAt(0));
-    const [version, name, startDate, length, currency, stops] = JSON.parse(new TextDecoder().decode(await pass(packed, new DecompressionStream('deflate'), MAX_SHARED)));
+    const [version, name, startDate, length, currency, stops, about] = JSON.parse(new TextDecoder().decode(await pass(packed, new DecompressionStream('deflate'), MAX_SHARED)));
     // Very long texts or lists would freeze the phone of whoever opens the link.
     if (version !== 1 || !(length >= 1 && length <= core.MAX_DAYS) || stops.length > MAX_STOPS) throw new Error('unknown format');
     const trip = {
-      id: newId(), name: cut(name, 100), startDate, endDate: core.addDays(startDate, length - 1), currency, budget: 0, expenses: [],
-      stops: stops.map(([day, time, stopName, note, kind, lat = null, lng = null]) => ({ id: newId(), date: core.addDays(startDate, day), time, name: cut(stopName, 100), lat, lng, note: cut(note, 1000), ...(kind ? { kind: core.KINDS[kind] } : {}) })),
+      id: newId(), name: cut(name, 100), startDate, endDate: core.addDays(startDate, length - 1), currency, budget: 0, expenses: [], ...only(about, TRIP_EXTRAS), ...(about?.place && { place: { ...about.place, name: cut(about.place.name, 80) } }),
+      stops: stops.map(([day, time, stopName, note, kind, lat = null, lng = null, more]) => ({ id: newId(), date: core.addDays(startDate, day), time, name: cut(stopName, 100), lat, lng, note: cut(note, 1000), ...(kind ? { kind: core.KINDS[kind] } : {}), ...only(more, STOP_EXTRAS) })),
     };
     // A link can come from anyone, so it passes the same checks as a backup file.
     return core.parseState(JSON.stringify({ schemaVersion: 1, trips: [trip] })).trips[0];

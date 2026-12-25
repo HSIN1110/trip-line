@@ -1,7 +1,7 @@
 // Handing something to another app: the phone's share menu, or a copy or download on a computer.
 import { $dialog, h, onPhone, openSheet, toast } from './ui.js';
 
-export async function send({ title, text, url, copied = '已複製，可以貼到 LINE 或其他地方。' }) {
+export async function send({ title, text, url, copied = '已複製，可以貼到 LINE 或其他地方。', keep = false }) {
   if (onPhone() && navigator.share) {
     try {
       await navigator.share({ title, ...(text && { text }), ...(url && { url }) });
@@ -13,7 +13,7 @@ export async function send({ title, text, url, copied = '已複製，可以貼�
   const content = [text, url].filter(Boolean).join('\n');
   try {
     await navigator.clipboard.writeText(content);
-    if ($dialog.open) $dialog.close();
+    if ($dialog.open && !keep) $dialog.close();
     toast(copied);
   } catch {
     const box = h('textarea', { value: content, rows: 6, readOnly: true, 'aria-label': '要複製的內容', onfocus: () => box.select() });
@@ -22,8 +22,9 @@ export async function send({ title, text, url, copied = '已複製，可以貼�
 }
 
 // Resolves to false when the user closed the share menu, so nothing was kept.
-export async function saveFile(name, type, text) {
-  const file = new File([text], name, { type });
+export const saveFile = (name, type, text) => saveBlob(name, new Blob([text], { type }));
+export async function saveBlob(name, blob) {
+  const file = new File([blob], name, { type: blob.type });
   // iPhones offer "Save to Files" and the calendar in the share menu; browsers that cannot share the file download it.
   if (onPhone() && navigator.canShare?.({ files: [file] })) {
     try {

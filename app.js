@@ -4,10 +4,14 @@ import { readShared } from './formats.js';
 import { homeView } from './home.js';
 import { budgetView, editExpense } from './money.js';
 import { editStop, planView, refreshSign, settlePlan } from './plan.js';
+import { onPhotos } from './photos.js';
 import { readyView } from './ready.js';
 import { editTrip, openShared, tripMenu } from './share.js';
+import { applyTheme } from './themes.js';
 import { go, goHome, onChange, redraw, route, state } from './state.js';
 import { $dialog, dateRange, h, icon, menu, openSheet, openingDay, refocus, toast, toastShown, today } from './ui.js';
+import { tidyUp } from './vault.js';
+import { offerNewer } from './vaultviews.js';
 
 const $app = document.getElementById('app');
 
@@ -16,10 +20,12 @@ function render() {
   const current = route();
   const view = current ? `${current.trip.id}/${current.tab}` : 'home';
   const top = shown.view === view ? scrollY : 0;
-  const listTop = shown.view === view && shown.date === current?.date ? document.querySelector('.list')?.scrollTop ?? 0 : 0;
-  const turned = shown.date !== current?.date;
-  shown = { view, date: current?.date };
+  const day = current?.ideas ? 'ideas' : current?.date;
+  const listTop = shown.view === view && shown.day === day ? document.querySelector('.list')?.scrollTop ?? 0 : 0;
+  const turned = shown.day !== day;
+  shown = { view, day };
   document.title = current ? `${current.trip.name}｜行程線` : '行程線';
+  applyTheme(current?.trip.theme);
   const scrolled = document.querySelector('.days')?.scrollLeft ?? 0;
   const focused = $app.contains(document.activeElement) ? document.activeElement.id : '';
   const halfTyped = document.getElementById('add-item')?.value;
@@ -32,11 +38,11 @@ function render() {
   if (scrollY !== top) scrollTo(0, top);
   if (halfTyped && current?.tab === 'ready') document.getElementById('add-item').value = halfTyped;
   // Going back changes the day without pressing its button.
-  if (focused) refocus(focused.startsWith('day-') && current && turned ? `day-${current.date}` : focused);
+  if (focused) refocus(focused.startsWith('day-') && current && turned ? `day-${day}` : focused);
 }
 
-function tripView({ trip, date, tab }) {
-  const tabButton = (name, label) => h('button', { id: `tab-${name}`, 'aria-current': tab === name ? 'page' : null, onclick: () => go(trip, date, name) }, icon(name), h('span', {}, label));
+function tripView({ trip, date, ideas, tab }) {
+  const tabButton = (name, label) => h('button', { id: `tab-${name}`, 'aria-current': tab === name ? 'page' : null, onclick: () => go(trip, ideas ? 'ideas' : date, name) }, icon(name), h('span', {}, label));
   const views = { plan: planView, budget: budgetView, ready: readyView };
   return [
     h('header', { className: 'bar' },
@@ -44,17 +50,17 @@ function tripView({ trip, date, tab }) {
       h('div', { className: 'title' }, h('h1', { tabIndex: -1 }, trip.name), h('p', {}, dateRange(trip))),
       h('button', { id: 'more', className: 'quiet', 'aria-haspopup': 'dialog', onclick: () => tripMenu(trip) }, '更多'),
       h('nav', { className: 'tabs', 'aria-label': '旅程內容' }, tabButton('plan', '行程'), tabButton('budget', '預算'), tabButton('ready', '準備'))),
-    views[tab](trip, date),
+    views[tab](trip, date, ideas),
   ];
 }
 
 // Links that open something: a shared trip, or the shortcuts on the app's icon.
 function followLink() {
   const [, name, data] = location.hash.split('/');
-  if (!['join', 'new', 'spend'].includes(name)) return;
+  if (!['join', 'view', 'new', 'spend'].includes(name)) return;
   history.replaceState(null, '', location.pathname);
   redraw();
-  if (name === 'join') openShared(data ?? '');
+  if (name === 'join' || name === 'view') openShared(data ?? '', { onlyLook: name === 'view' });
   else if (name === 'new') editTrip();
   else withNextTrip((trip, date) => { go(trip, date, 'budget'); editExpense(trip, { date }); });
 }
@@ -76,10 +82,11 @@ function takeShared() {
   const { name, note, ...spot } = readShared(Object.fromEntries(['title', 'text', 'url'].map((key) => [key, query.get(key) ?? ''])));
   if (!name && !note) return;
   history.replaceState(null, '', location.pathname);
-  withChosenTrip((trip, date) => { go(trip, date, 'plan'); editStop(trip, { date, name, note, ...spot }); });
+  withChosenTrip((trip, date) => { go(trip, date, 'plan'); editStop(trip, { date, name, note, ...spot }, { seek: Boolean(name) && spot.lat === undefined }); });
 }
 
 onChange(render);
+onPhotos(redraw);
 addEventListener('hashchange', () => { if ($dialog.open) $dialog.close(); render(); followLink(); });
 
 // Holding Enter repeats the press, which would confirm a delete or tick off the whole day.
@@ -147,3 +154,5 @@ if (state.trips.length) navigator.storage?.persist?.();
 render();
 takeShared();
 followLink();
+offerNewer();
+setTimeout(() => tidyUp(state), 5000);

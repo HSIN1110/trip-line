@@ -1,6 +1,7 @@
 // What this device has saved, and which screen is open.
 import * as core from './core.js';
 import { $dialog, hideToast, openingDay, toast } from './ui.js';
+import { loses, remember, store } from './vault.js';
 
 const KEY = 'trip-line';
 const DAMAGED = `${KEY}-damaged-`;
@@ -47,7 +48,8 @@ export function damagedData() {
   try { return unreadable && !setAside(storedText) ? [{ text: storedText }, ...copies()] : copies(); } catch { return []; }
 }
 
-export function commit(next) {
+// `why` names what is about to go or be replaced; the state before it is then kept as an old version.
+export function commit(next, why = '') {
   const text = JSON.stringify(next);
   try {
     core.parseState(text);
@@ -61,7 +63,8 @@ export function commit(next) {
     }
     if (unreadable && !setAside(storedText)) localStorage.setItem(`${DAMAGED}${Date.now()}`, storedText);
     unreadable = false;
-    localStorage.setItem(KEY, text);
+    remember(storedText, why || loses(state, next));
+    store(text);
   } catch {
     return '存不進這支手機：空間不足，或瀏覽器禁止儲存。';
   }
@@ -76,9 +79,9 @@ export const withTrip = (trip) => ({ ...state, trips: state.trips.map((t) => (t.
 export const commitTrip = (trip) => commit(withTrip(trip));
 
 // Saves, says what happened, and offers the way back.
-export function commitUndoable(next, message) {
+export function commitUndoable(next, message, why = '') {
   const before = state;
-  const error = commit(next);
+  const error = commit(next, why);
   if (!error) toast(message, { label: '復原', run: () => { const problem = commit(before); if (problem) toast(problem); } });
   return error;
 }
@@ -97,7 +100,7 @@ export function route() {
   const [, id, date, tab] = location.hash.split('/');
   const trip = state.trips.find((t) => t.id === id);
   if (!trip) return null;
-  return { trip, date: core.tripDays(trip).includes(date) ? date : openingDay(trip), tab: TABS.includes(tab) ? tab : 'plan' };
+  return { trip, ideas: date === 'ideas', date: core.tripDays(trip).includes(date) ? date : openingDay(trip), tab: TABS.includes(tab) ? tab : 'plan' };
 }
 
 // Days and tabs replace each other, so the phone's back button leads from a trip straight to the list.

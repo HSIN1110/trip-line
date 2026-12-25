@@ -1,7 +1,7 @@
 // Map tiles are never cached: the OpenStreetMap tile policy forbids offline use.
 // The suffix is a hash of FILES; `npm test` fails and prints the new one when they change.
-const CACHE = 'trip-line-91779a550c';
-const FILES = ['./', 'index.html', 'app.css', 'app.js', 'core.js', 'example.js', 'formats.js', 'home.js', 'map.js', 'money.js', 'online.js', 'plan.js', 'ready.js', 'send.js', 'share.js', 'state.js', 'ui.js', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'vendor/leaflet.js', 'vendor/leaflet.css'];
+const CACHE = 'trip-line-39f8220317';
+const FILES = ['./', 'index.html', 'app.css', 'charts.css', 'ready.css', 'vault.css', 'app.js', 'ask.js', 'assist.js', 'booklet.js', 'bookings.js', 'charts.js', 'core.js', 'countries.js', 'day.js', 'db.js', 'destinations.js', 'example.js', 'formats.js', 'home.js', 'look.js', 'map.js', 'memories.js', 'money.js', 'now.js', 'online.js', 'packing.js', 'pdf.js', 'pen.js', 'photos.js', 'pictures.js', 'places.js', 'plan.js', 'poster.js', 'question.js', 'ready.js', 'report.js', 'routes.js', 'send.js', 'share.js', 'state.js', 'stations.js', 'stops.js', 'themes.js', 'typeset.js', 'ui.js', 'vault.js', 'vaultviews.js', 'ways.js', 'wording.js', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'covers/coast.svg', 'covers/mountain.svg', 'covers/field.svg', 'covers/island.svg', 'covers/temple.svg', 'covers/city.svg', 'covers/snow.svg', 'covers/night.svg', 'vendor/leaflet.js', 'vendor/leaflet.css'];
 
 // For some minutes after an update a web host can still hand out old files. A mix of old and new would break the app
 // and then stay on the phone, so a version is only kept when it is exactly the one CACHE is named after. Otherwise the

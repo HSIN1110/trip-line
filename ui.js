@@ -32,6 +32,24 @@ const ICONS = {
   shrink: '<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>',
   grip: '<path d="M5 8h14M5 12h14M5 16h14"/>',
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  walk: '<circle cx="13" cy="4.3" r="1.8"/><path d="M8.5 21l3-6.2-2.3-2.6 1.6-4.7 3.4.6 1.9 3 3.1 1M11.5 14.8l3 1.7.9 4.5M10.8 7.5L7.5 9l-.9 3.4"/>',
+  bike: '<circle cx="6" cy="16.5" r="3.6"/><circle cx="18" cy="16.5" r="3.6"/><path d="M6 16.5l3.8-6.8h5l3.2 6.8M9.8 9.7l3.6 6.8M8.3 6.8h2.6M14.8 9.7l-1.1-3h2.6"/>',
+  car: '<path d="M3.5 16.5v-4l2.3-5.7h12.4l2.3 5.7v4zM3.5 12.5h17M6.5 16.5V19M17.5 16.5V19M7.3 14.5h.01M16.7 14.5h.01"/>',
+  star: '<path d="M12 3.6l2.6 5.3 5.8.8-4.2 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.2-4.1 5.8-.8z"/>',
+  list: '<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>',
+  map: '<path d="M3.5 6.7l5.5-2.2 6 2.2 5.5-2.2v12.8L15 19.5l-6-2.2-5.5 2.2zM9 4.5v12.8M15 6.7v12.8"/>',
+  now: '<path d="M12 21.2s6.8-6.3 6.8-11.6a6.8 6.8 0 0 0-13.6 0c0 5.3 6.8 11.6 6.8 11.6z"/><circle cx="12" cy="9.6" r="2.4"/>',
+  back: '<path d="M14.5 5l-7 7 7 7"/>',
+  next: '<path d="M9.5 5l7 7-7 7"/>',
+  down: '<path d="M5 9l7 7 7-7"/>',
+  up: '<path d="M5 15l7-7 7 7"/>',
+  dots: '<path d="M5.5 12h.01M12 12h.01M18.5 12h.01" stroke-width="3.4"/>',
+  alert: '<path d="M12 4l9 16H3zM12 10v4.6M12 17.4h.01"/>',
+  clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5.2l3.4 2"/>',
+  camera: '<path d="M3.5 8h4L9 5.5h6L16.5 8h4v11h-17z"/><circle cx="12" cy="13.2" r="3.3"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  share: '<path d="M12 15.5V4M7.8 8L12 3.8 16.2 8M5 12.5v8h14v-8"/>',
+  shorter: '<path d="M4 7h9a4 4 0 0 1 0 8H8M11 12l-3.2 3L11 18M17 7h3"/>',
   sun: '<circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5"/>',
   partly: `<g transform="translate(0 2.5)">${CLOUD}</g><path d="M13 3.5V2M18.3 5.7l1-1M20.5 11H22M10.2 6.8a4 4 0 0 1 7.6 2.5"/>`,
   cloud: CLOUD,
@@ -40,6 +58,7 @@ const ICONS = {
   snow: `${HIGH_CLOUD}<path d="M8 18h.01M12 20.5h.01M16 18h.01"/>`,
   thunder: `${HIGH_CLOUD}<path d="M13 15.5l-3 3.5h3.5l-2 3"/>`,
 };
+ICONS.transit = ICONS.交通;
 export function icon(name) {
   const box = document.createElement('template');
   box.innerHTML = `<svg class="icon" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
@@ -59,8 +78,8 @@ export function toast(message, action = null, ms = action ? 7000 : 4000) {
 }
 export const toastShown = () => $toast.hasChildNodes();
 
-const COLORS = ['#b3273e', '#2563a8', '#23745a', '#95590d', '#67489c', '#1b7280', '#8c4f3a'];
-export const colorAt = (index) => COLORS[index % COLORS.length];
+export const LINES = ['#b3273e', '#2563a8', '#23745a', '#95590d', '#67489c', '#1b7280', '#8c4f3a'];
+export const colorAt = (index) => LINES[index % LINES.length];
 export const dayColor = (trip, date) => colorAt(core.tripDays(trip).indexOf(date));
 export const dateRange = (trip) => `${trip.startDate.replaceAll('-', '/')} 到 ${core.shortDate(trip.endDate)}，共\u00a0${core.tripDays(trip).length}\u00a0天`;
 export const dayLabel = (date) => `${core.shortDate(date)}（${core.weekday(date)}）`;
@@ -111,8 +130,14 @@ export function refocus(id) {
 }
 
 let opener = '';
+// What to do when the open form is left without a word: saving and cancelling take it back first.
+let onLeaving = null;
 $dialog.addEventListener('close', () => {
-  if (!$dialog.open && !document.getElementById('app').contains(document.activeElement)) refocus(opener);
+  if ($dialog.open) return; // The news of an earlier one, while the next is already open.
+  const leave = onLeaving;
+  onLeaving = null;
+  if (!document.getElementById('app').contains(document.activeElement)) refocus(opener);
+  leave?.();
 });
 
 function show(title, kind, ...content) {
@@ -137,12 +162,14 @@ export function openSheet(title, body, close = '關閉') {
 
 export const menu = (...items) => h('ul', { className: 'menu' }, ...items.filter(Boolean).map(([label, detail, run]) => h('li', {}, h('button', { type: 'button', onclick: run }, h('strong', {}, label), detail ? h('span', {}, detail) : null))));
 
-export function openForm({ title, body, submit, save, remove, typing = false }) {
+// `shown` runs every time the form appears, also when someone comes back to a half filled one.
+export function openForm({ title, body, submit, save, remove, typing = false, shown }) {
   const error = h('p', { className: 'error', role: 'alert' });
+  const finish = () => { onLeaving = null; $dialog.close(); };
   const done = (problem) => {
     error.textContent = problem ?? '';
     if (problem) error.scrollIntoView({ block: 'nearest' });
-    else { finished = true; $dialog.close(); }
+    else finish();
   };
   // The confirming tap must come after the button has visibly changed, so a double tap cannot delete.
   let armedAt = 0;
@@ -157,17 +184,15 @@ export function openForm({ title, body, submit, save, remove, typing = false }) 
     done(save(Object.fromEntries(data), data));
   } }, heading(title, !typing), ...body.filter(Boolean), error, h('div', { className: 'actions' },
     h('button', { className: 'primary' }, submit),
-    h('button', { type: 'button', className: 'quiet', onclick: () => { finished = true; $dialog.close(); } }, '取消'),
+    h('button', { type: 'button', className: 'quiet', onclick: finish }, '取消'),
     removeButton ?? null));
   // The phone's back button closes a form without asking, so what was typed can be picked up again.
-  let finished = false;
   const from = location.hash;
   const typed = () => JSON.stringify([...new FormData(form)]);
   const open = () => {
     show(title, 'form', form);
-    $dialog.addEventListener('close', () => {
-      if (!finished && $dialog.contains(form) && typed() !== blank) toast('剛才填的還沒儲存。', { label: '繼續填', run: back }, 20000);
-    }, { once: true });
+    shown?.();
+    onLeaving = () => { if ($dialog.contains(form) && typed() !== blank) toast('剛才填的還沒儲存。', { label: '繼續填', run: back }, 20000); };
   };
   const back = () => {
     if (location.hash === from) { open(); return; }
