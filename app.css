@@ -275,7 +275,7 @@ summary::before { content: ""; width: 7px; height: 7px; margin: 0 10px 2px 4px; 
 .reading span { min-width: 0; overflow-wrap: anywhere; }
 .reading small { display: block; color: var(--muted); font-size: 14px; white-space: pre-line; }
 .dots-map { height: 56dvh; margin-top: 12px; border-radius: 14px; overflow: hidden; background: var(--wash); isolation: isolate; }
-.pictures { display: grid; gap: 12px; }
+.pictures { display: grid; gap: 12px; margin-top: 12px; }
 .pictures img { width: 100%; border: 1px solid var(--rule); border-radius: 12px; }
 
 /* Map */
