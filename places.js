@@ -7,10 +7,11 @@ import { DESTINATIONS, boxAround } from './destinations.js';
 
 const WIKIDATA = 'https://www.wikidata.org/w/api.php';
 const NOMINATIM = 'https://nominatim.openstreetmap.org';
-const ABOUT = { format: 'jsonv2', addressdetails: '1', 'accept-language': 'zh-TW,zh-Hant,zh,en' };
+// Many wards in Japan have no Chinese name on the map. Their Japanese one, 東山区, says more here than Higashiyama Ward.
+const about = (country) => ({ format: 'jsonv2', addressdetails: '1', 'accept-language': country === 'JP' ? 'zh-TW,zh-Hant,zh,ja,en' : 'zh-TW,zh-Hant,zh,en' });
 
 // The same character in Taiwan, then in Japan or China: 淺草寺 and 浅草寺, 東京站 and 東京駅 are the same names.
-const FOREIGN = '國国 東东 車车 灣湾 門门 區区 縣县県 鄉乡 鎮镇 島岛嶋 廣广広 龍龙竜 淺浅 澤泽沢 濱滨浜 關关関 橋桥 灘滩 溪渓 壽寿 寶宝 圓圆円 園园薗 廳厅庁 樓楼 觀观観 廟庙 宮宫 學学 會会 書书 場场塲 機机 鐵铁鉄 銀银 電电 樂乐楽 藝艺芸 術术 歷历歴 動动 魚鱼 鳥鸟 鷹鹰 馬马 豐丰豊 榮荣栄 華华 麗丽 萬万 與与 業业 應应応 慶庆 戀恋 愛爱 戶户戸 齊齐斉 齋斋斎 櫻樱桜 靈灵霊 瀧泷滝 瀨濑瀬 鹽盐塩 條条 舊旧 黃黄 綠绿緑 藍蓝 紅红 銅铜 劍剑剣 歐欧 亞亚亜 爾尔 蘭兰 羅罗 聖圣 凱凯 倫伦 紐纽 約约 維维 納纳 薩萨 諾诺 蘇苏 貝贝 倉仓 嚴严厳 燈灯 發发発 飛飞 風风 陽阳 陰阴 濟济済 漢汉 錦锦 鳳凤 鳴鸣 龜龟亀 農农 廠厂 飯饭 湯汤 燒烧焼 號号 總总総 線线 葉叶 藥药薬 醫医 廈厦 衛卫 寧宁 絲丝 營营営 雙双 單单 傳传伝 統统 軍军 戰战戦 勝胜 賣卖売 買买 貨货 氣气気 溫温 熱热 冰氷 貓猫 獅狮 鄰邻 點点 陸陆 極极 錫锡 賽赛 嶼屿 壩坝 塊块 處处 頂顶 頭头 顏颜 滿满 墾垦 義义 蓮莲 環环 樹树 鎖锁 織织 長长 來来 時时 節节 紀纪 經经 緯纬 遠远 進进 連连 運运 達达 選选 還还 邊边辺 郵邮 釋释 鈴铃 開开 間间 陳陈 隨随 雞鸡鶏 難难 靜静 項项 順顺 領领 須须 養养 騎骑 體体 魯鲁 鮮鲜 鴨鸭 鵝鹅 麥麦 齒齿';
+const FOREIGN = '國国 東东 車车 灣湾 門门 區区 縣县県 鄉乡 鎮镇 島岛嶋 廣广広 龍龙竜 淺浅 澤泽沢 濱滨浜 關关関 橋桥 灘滩 溪渓 壽寿 寶宝 圓圆円 園园薗 廳厅庁 樓楼 觀观観 廟庙 宮宫 學学 會会 書书 場场塲 機机 鐵铁鉄 銀银 電电 樂乐楽 藝艺芸 術术 歷历歴 動动 魚鱼 鳥鸟 鷹鹰 馬马 豐丰豊 榮荣栄 華华 麗丽 萬万 與与 業业 應应応 慶庆 戀恋 愛爱 戶户戸 齊齐斉 齋斋斎 櫻樱桜 靈灵霊 瀧泷滝 瀨濑瀬 鹽盐塩 條条 舊旧 黃黄 綠绿緑 藍蓝 紅红 銅铜 劍剑剣 歐欧 亞亚亜 爾尔 蘭兰 羅罗 聖圣 凱凯 倫伦 紐纽 約约 維维 納纳 薩萨 諾诺 蘇苏 貝贝 倉仓 嚴严厳 燈灯 發发発 飛飞 風风 陽阳 陰阴 濟济済 漢汉 錦锦 鳳凤 鳴鸣 龜龟亀 農农 廠厂 飯饭 湯汤 燒烧焼 號号 總总総 線线 葉叶 藥药薬 醫医 廈厦 衛卫 寧宁 絲丝 營营営 雙双 單单 傳传伝 統统 軍军 戰战戦 勝胜 賣卖売 買买 貨货 氣气気 溫温 熱热 冰氷 貓猫 獅狮 鄰邻 點点 陸陆 極极 錫锡 賽赛 嶼屿 壩坝 塊块 處处 頂顶 頭头 顏颜 滿满 墾垦 義义 蓮莲 環环 樹树 鎖锁 織织 長长 來来 時时 節节 紀纪 經经 緯纬 遠远 進进 連连 運运 達达 選选 還还 邊边辺 郵邮 釋释 鈴铃 開开 間间 陳陈 隨随 雞鸡鶏 難难 靜静 項项 順顺 領领 須须 養养 騎骑 體体 魯鲁 鮮鲜 鴨鸭 鵝鹅 麥麦 齒齿 稻稲 黑黒 橫横 澀渋涩 藏蔵 德徳 惠恵 佛仏 帶帯带 兩両两 增増 兒児儿 淨浄净 巢巣';
 // Here the other forms are written in Taiwan as well: 斗六, 后里.
 const LOCAL = '台臺 站驛駅驿 麵面麺 鐮镰鎌 裡里裏 後后 鬥斗 巖岩巌 莊庄荘 遊游 餘余 岳嶽 鐘鍾钟 雲云 塗涂 黨党 灑洒 館馆舘';
 const formsOf = (list) => list.split(' ').flatMap(([first, ...others]) => others.map((other) => [other, first]));
@@ -18,7 +19,10 @@ const ELSEWHERE = new Map(formsOf(FOREIGN));
 const FORM = new Map([...ELSEWHERE, ...formsOf(LOCAL)]);
 const fold = (text) => text.normalize('NFKD').toLowerCase().replace(/火車站|車站|车站/g, '站').replace(/[^\p{L}\p{N}]/gu, '').replace(/[㐀-鿿]/g, (char) => FORM.get(char) ?? char);
 const HAN = /[㐀-鿿]/;
+const KANA = /[\u3040-\u30ff]/;
 const asInTaiwan = (text) => HAN.test(text) && ![...text].some((char) => ELSEWHERE.has(char));
+// 東山区 as 東山區. Names with kana in them stay as they are.
+const written = (text) => (KANA.test(text) ? text : [...text].map((char) => ELSEWHERE.get(char) ?? char).join(''));
 
 const pairs = (text) => (text.length < 2 ? [text] : Array.from({ length: text.length - 1 }, (_, i) => text.slice(i, i + 2)));
 // How well a place answers what was typed: 1 is the very name; less for a longer name, or when only its address fits. Both
@@ -91,24 +95,29 @@ function readPlace(raw) {
   const shown = split(raw.name);
   const others = Object.entries(raw.namedetails ?? {}).filter(([key]) => nameKeys.test(key)).flatMap(([, value]) => split(value));
   const street = [address.road, address.house_number && HAN.test(address.road ?? '') ? `${address.house_number}號` : ''].filter(Boolean).join(' ');
-  const name = shown.find(asInTaiwan) ?? shown.find((n) => HAN.test(n)) ?? split(raw.namedetails?.name).find((n) => HAN.test(n)) ?? shown[0] ?? (street || raw.display_name.split(',')[0]);
+  const name = shown.find(asInTaiwan) ?? shown.find((n) => HAN.test(n)) ?? split(raw.namedetails?.name).find((n) => HAN.test(n)) ?? (KANA.test(shown[0] ?? '') ? raw.namedetails?.['name:en'] : null) ?? shown[0] ?? (street || raw.display_name.split(',')[0]);
   const branch = extra.branch && !name.includes(extra.branch) ? extra.branch : '';
   // From the country down to the street, without what only the post office needs.
   const { postcode, house_number: number, neighbourhood, hamlet, subdistrict, village, region } = address;
   const skip = [...shown, raw.name, address.country, postcode, number, neighbourhood, hamlet, subdistrict, address.road,
     ...(address.city || address.town ? [village] : []), ...(address.state ? [region, address.city && address.county] : [])];
-  const parts = raw.display_name.split(', ').reverse().filter((part) => asInTaiwan(part) && !skip.includes(part));
-  const where = [...new Set([country === 'TW' ? '' : countryName(country) || address.country, ...parts, country === 'JP' ? '' : street])].filter(Boolean).join(' ');
+  const parts = raw.display_name.split(', ').reverse().filter((part) => HAN.test(part) && !/丁目$/.test(part) && !skip.includes(part)).map(written);
+  const line = country === 'JP' ? '' : street;
+  const all = [...new Set([country === 'TW' ? '' : countryName(country) || address.country, ...parts, line])].filter(Boolean);
+  const where = all.join(' ');
+  // What else there is to tell two of the same name apart, from the part of town down to the street, in whatever script.
+  const finer = [address.city_district, address.borough, address.suburb, address.quarter, neighbourhood, address.road].filter(Boolean).map(written);
   const url = [extra.website, extra['contact:website']].flatMap((links) => String(links ?? '').split(';')).find((link) => /^https?:\/\/\S{3,490}$/i.test(link));
   return [{
     ...spot, name: branch ? `${name} ${branch}` : name, names: [...shown, ...others, name, ...(branch ? [`${name} ${branch}`] : [])], where, detail: where || raw.display_name,
+    finer: [...new Set(finer)].filter((part) => !all.includes(part) && !line.startsWith(part)),
     country, url, hours: hoursInWords(extra.opening_hours), fame: Math.max(0, Number(raw.importance) || 0), dull: category === 'highway' || DULL.test(type),
     kind: category, box: raw.boundingbox?.map(Number),
   }];
 }
 
-const fromNominatim = async (question, signal) => {
-  const answer = await ask(withQuery(`${NOMINATIM}/search`, { ...ABOUT, limit: '10', extratags: '1', namedetails: '1', ...question }), { signal });
+const fromNominatim = async (question, signal, country = '') => {
+  const answer = await ask(withQuery(`${NOMINATIM}/search`, { ...about(country), limit: '10', extratags: '1', namedetails: '1', ...question }), { signal });
   return Array.isArray(answer) ? answer.flatMap(readPlace) : [];
 };
 
@@ -147,10 +156,20 @@ function withoutDoubles(list) {
       if (!same.url) same.url = place.url;
       if (!same.hours) same.hours = place.hours;
       if (!same.country) same.country = place.country;
-      if (same.sight && place.where) same.detail = place.where;
+      if (same.sight && place.where) Object.assign(same, { detail: place.where, finer: place.finer });
     }
   }
   return kept;
+}
+
+// Places that would look the same in the list say more about where they are, as little as it takes.
+function toldApart(list) {
+  const said = ({ detail, finer = [] }, more) => [detail, ...finer.slice(0, more)].join(' ');
+  return list.map((place) => {
+    const twins = list.filter((other) => other !== place && other.name === place.name);
+    const enough = [0, 1, 2, 3].find((more) => twins.every((other) => said(other, more) !== said(place, more)));
+    return { ...place, detail: said(place, enough ?? 0) };
+  });
 }
 
 // What was typed to narrow the search down: 日本 東京, 京都, or a town nobody listed.
@@ -191,8 +210,9 @@ async function search(query, { area: areaText, near: around, country }) {
   if (near) question = { q: text, viewbox: viewbox(here), ...(area && { bounded: '1' }) };
   else if (area) question = { q: [text, area.rest].filter(Boolean).join(' '), ...only };
 
+  const there = wanted || ((near && regionOf(near)?.country) ?? '');
   const name = HAN.test(words[0]) ? words[0] : text;
-  const [known, first] = await Promise.allSettled([fromWikidata(name, signal), fromNominatim(question, signal)]);
+  const [known, first] = await Promise.allSettled([fromWikidata(name, signal), fromNominatim(question, signal, there)]);
   // Of the names that only begin like it, those people elsewhere have written about.
   const sights = (known.value ?? []).filter((s) => fold(s.name) === fold(name) || s.fame > .45)
     .filter((s) => !area || !(area.country && s.country && s.country !== area.country) && !(area.spot && distanceKm(area.spot, s) > area.spot.km * 1.5));
@@ -206,16 +226,16 @@ async function search(query, { area: areaText, near: around, country }) {
   // Or it is somewhere else, or a branch the map does not know by its street.
   else if (!near && !found.length) again = area ? { ...question, q: name } : { q: name };
   if (first.value && again && JSON.stringify(again) !== JSON.stringify(question)) {
-    const [second] = await Promise.allSettled([fromNominatim(again, signal)]);
+    const [second] = await Promise.allSettled([fromNominatim(again, signal, there)]);
     if (second.value) found = sort([...first.value, ...second.value]);
     else failed ??= second;
   }
   // Finding nothing is only an answer when everybody could be asked.
   if (!found.length && failed) throw failed.reason;
-  return found.slice(0, 6).map((place) => {
+  return toldApart(found.slice(0, 6).map((place) => {
     const typed = place.names.some((n) => fold(n) === fold(query)) && HAN.test(query) && !place.name.includes(' ');
-    return tidy({ name: typed ? query.trim() : place.name, detail: place.detail, lat: place.lat, lng: place.lng, country: place.country, url: place.url, hours: place.hours });
-  });
+    return { ...place, name: typed ? query.trim() : place.name };
+  })).map((place) => tidy({ name: place.name, detail: place.detail, lat: place.lat, lng: place.lng, country: place.country, url: place.url, hours: place.hours }));
 }
 const tidy = (object) => Object.fromEntries(Object.entries(object).filter(([, value]) => value !== undefined && value !== ''));
 
@@ -269,7 +289,7 @@ export async function findDestination(query) {
     // The country tells the currency and the emergency numbers, so it is worth one more question.
     if (found[0] && !found[0].country) {
       const { lat, lng } = found[0];
-      const [there] = await ask(withQuery(`${NOMINATIM}/reverse`, { ...ABOUT, lat, lon: lng, zoom: '10' }), { signal }).then((raw) => readPlace(raw ?? {}), () => []);
+      const [there] = await ask(withQuery(`${NOMINATIM}/reverse`, { ...about(''), lat, lon: lng, zoom: '10' }), { signal }).then((raw) => readPlace(raw ?? {}), () => []);
       if (there) found[0] = { ...found[0], country: there.country, detail: there.where };
     }
     const failed = [names, map].find((r) => r.status === 'rejected');

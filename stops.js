@@ -11,6 +11,7 @@ import { MOVES, estimate } from './routes.js';
 import { commitTrip, commitUndoable, newId, withTrip } from './state.js';
 import { $dialog, chips, dayLabel, dayOptions, field, h, icon, linked, menu, openForm, openSheet, outside, select, toast } from './ui.js';
 import { directions, searchNear, wayTo } from './ways.js';
+import { distanceText } from './wording.js';
 
 const WEEK = [1, 2, 3, 4, 5, 6, 0].map((day) => [String(day), '日一二三四五六'[day]]);
 const STAYS = [15, 30, 45, 60, 90, 120, 150, 180, 240, 300, 360, 480];
@@ -50,6 +51,19 @@ export function showStop(trip, stop) {
     stop.time ? h('p', { className: 'near' }, outside(googleCalendar(stop), {}, '加到 Google 日曆')) : null,
     stop.lat === null ? null : h('p', { className: 'near' }, '找附近：', ...['餐廳', '便利商店', '廁所', '停車場', '住宿'].map((what) => outside(searchNear(what, stop), {}, what))),
   ]);
+}
+
+// From where to say how far away a place is: the stop before it that day, or the one behind it, or else the middle of the
+// town the trip goes to. The middle of an island or a country says nothing.
+function reference(trip, stop, date, time) {
+  const id = stop.id ?? '';
+  const day = core.saveStop(trip.stops, { ...stop, id, date, time }).filter((s) => s.date === date && (s.id === id || s.lat !== null));
+  const at = day.findIndex((s) => s.id === id);
+  const beside = day[at - 1] ?? day[at + 1];
+  if (beside || !trip.place) return beside ?? null;
+  const [south, west, north, east] = trip.place.box ?? [];
+  const wide = trip.place.box ? core.distanceKm({ lat: south, lng: west }, { lat: north, lng: east }) : 0;
+  return wide < 200 ? { ...trip.place, name: `${trip.place.name}中心` } : null;
 }
 
 export function pickDay(title, trip, run, except = null) {
@@ -146,6 +160,12 @@ export function editStop(trip, stop, { seek = false } = {}) {
     setSpot({ lat: place.lat, lng: place.lng }, `已選：${place.detail}${place.hours ? `。營業時間（OpenStreetMap）：${place.hours}` : ''}`);
     country = place.country;
   }
+  function listFound() {
+    const { date, time } = Object.fromEntries(new FormData(input.form));
+    const from = reference(trip, stop, date, time.slice(0, 5));
+    const far = (place) => (from ? h('small', {}, `離${from.name}約 ${distanceText(core.distanceKm(from, place))}`) : null);
+    results.replaceChildren(...found.map((place, i) => h('li', {}, h('button', { type: 'button', onclick: () => choose(place) }, h('b', {}, String(i + 1)), h('span', {}, h('strong', {}, place.name), place.detail, far(place))))));
+  }
   // Pasted coordinates or a map link name the place exactly, so no search is needed.
   function readPasted() {
     const place = readPlace(input.value);
@@ -180,7 +200,7 @@ export function editStop(trip, stop, { seek = false } = {}) {
     if (!places) { status.textContent = `${/[一-鿿]/.test(problem) ? problem : '現在查不到位置。'}景點還是可以先儲存。`; return; }
     found = places;
     status.textContent = places.length ? '點一下，選這個位置：' : '找不到這個名稱。可以換個寫法、加上城市，或直接儲存。';
-    results.replaceChildren(...places.map((place, i) => h('li', {}, h('button', { type: 'button', onclick: () => choose(place) }, h('b', {}, String(i + 1)), h('span', {}, h('strong', {}, place.name), place.detail)))));
+    listFound();
     if (places.length) small.draw({ found: places });
   });
   const tap = action('在地圖上點', () => { small.draw({ spot, around }); if (!spot) status.textContent = '點地圖上的位置。'; });
@@ -239,6 +259,8 @@ export function editStop(trip, stop, { seek = false } = {}) {
     },
     remove: stop.id && { confirm: '確定刪除這個景點', run: () => commitUndoable(withTrip(without(trip, stop.id)), `已刪除「${stop.name}」`) },
   });
+  // How far away things are depends on what comes before.
+  input.form.addEventListener('change', ({ target }) => { if (found.length && ['date', 'time'].includes(target.name)) listFound(); });
   if (seek && navigator.onLine) find.click();
 }
 
