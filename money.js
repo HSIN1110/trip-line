@@ -144,7 +144,7 @@ function editPeople(trip) {
       if (new Set(people.map((p) => p.name)).size < people.length) return '有兩個人同名，請改成分得出來的名字。';
       if (people.length === 1) return '至少要兩個人才能分帳。';
       const kept = new Set(people.map((p) => p.id));
-      const uses = (id) => trip.expenses.some((e) => e.paidBy === id || e.sharedBy?.includes(id) || e.shares?.some((share) => share.id === id)) || trip.payments?.some((p) => p.from === id || p.to === id);
+      const uses = (id) => trip.expenses.some((e) => e.paidBy === id || e.sharedBy?.includes(id) || [...(e.shares ?? []), ...(e.foreign?.shares ?? [])].some((share) => share.id === id)) || trip.payments?.some((p) => p.from === id || p.to === id);
       const busy = (trip.people ?? []).find((p) => !kept.has(p.id) && uses(p.id));
       if (busy) return `${busy.name} 還有花費或還款紀錄，要先改掉才能移除。`;
       const { people: _, ...rest } = trip;
@@ -178,11 +178,11 @@ export function editExpense(trip, expense) {
   const left = h('p', { className: 'hint', role: 'status' });
   const among = people.length ? chips('分給誰', 'sharedBy', people.map((p) => [p.id, p.name]), expense.sharedBy ?? everyone, 'checkbox') : null;
   if (expense.shares) {
-    const back = expense.foreign ? 1 / expense.foreign.rate : 1;
-    for (const share of expense.shares) {
-      const value = expense.foreign ? convert(share.amount, home, shown.currency, back) : share.amount;
+    // Costs from before the parts were kept as they were typed: worked out again, so that they add up.
+    const again = () => { const parts = core.splitLike(shown.amount, expense.shares.map((share) => share.amount)); return expense.shares.map(({ id }, i) => ({ id, amount: parts[i] })); };
+    for (const share of expense.foreign ? expense.foreign.shares ?? again() : expense.shares) {
       const input = own.querySelector(`[name="share-${share.id}"]`);
-      if (input) input.value = core.amountInput(value, shown.currency);
+      if (input) input.value = core.amountInput(share.amount, shown.currency);
     }
   }
 
@@ -239,19 +239,22 @@ export function editExpense(trip, expense) {
       if (!total) return `換算後不到 ${home} 的最小單位，請檢查金額和匯率。`;
       const sharedBy = form.getAll('sharedBy');
       let shares = null;
+      let handed = null; // the parts in the other currency, as typed
       if (people.length && uneven.checked) {
         const typed = everyone.map((id) => ({ id, amount: core.parseAmount(data[`share-${id}`] || '0', code) }));
         if (typed.some((share) => share.amount === null)) return AMOUNT_HELP;
         if (typed.reduce((sum, share) => sum + share.amount, 0) !== value) return `每個人的金額加起來要剛好是 ${core.formatAmount(value, code)}。`;
-        shares = typed.filter((share) => share.amount).map((share) => ({ id: share.id, amount: foreign ? convert(share.amount, code, home, rated) : share.amount })).filter((share) => share.amount);
-        // Converting rounds each part, so the largest one takes up the difference.
-        const largest = shares.reduce((a, b) => (b.amount > a.amount ? b : a));
-        largest.amount += total - shares.reduce((sum, share) => sum + share.amount, 0);
+        shares = typed.filter((share) => share.amount);
+        if (foreign) {
+          handed = shares;
+          const parts = core.splitLike(total, handed.map((share) => share.amount));
+          shares = handed.map(({ id }, i) => ({ id, amount: parts[i] })).filter((share) => share.amount);
+        }
       } else if (people.length && !sharedBy.length) return '請選這筆要分給誰。';
       const next = {
         id: expense.id ?? newId(), date: data.date, category: data.category, amount: total, note: data.note.trim(),
         ...(data.paidBy && { paidBy: data.paidBy }), ...(shares ? { shares } : people.length && sharedBy.length < people.length && { sharedBy }),
-        ...(data.method && { method: data.method }), ...(foreign && { foreign: { currency: code, amount: value, rate: rated } }), ...(photos.ids().length && { photos: photos.ids() }),
+        ...(data.method && { method: data.method }), ...(foreign && { foreign: { currency: code, amount: value, rate: rated, ...(handed && { shares: handed }) } }), ...(photos.ids().length && { photos: photos.ids() }),
       };
       if (data.method) keepMethod(data.method);
       // A rate set by hand is remembered for the rest of the trip.

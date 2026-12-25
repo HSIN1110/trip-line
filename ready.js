@@ -333,7 +333,7 @@ const memoPart = (trip) => h('section', { className: 'memo ready-memo' }, h('h2'
 function editMemo(trip) {
   openForm({
     title: '重要資訊', submit: '儲存', typing: true,
-    body: [h('label', {}, '只存在這台裝置，分享連結不會帶出去', h('textarea', { name: 'memo', value: trip.memo ?? '', rows: 9, maxLength: 5000, autofocus: true, placeholder: '集合：桃園二航 6 號櫃檯 06:30\n民宿大門密碼 1234，保險箱在玄關' }))],
+    body: [h('label', {}, '只存在這台裝置，分享時不會帶出去', h('textarea', { name: 'memo', value: trip.memo ?? '', rows: 9, maxLength: 5000, autofocus: true, placeholder: '集合：桃園二航 6 號櫃檯 06:30\n民宿大門密碼 1234，保險箱在玄關' }))],
     save({ memo }) {
       const { memo: _, ...rest } = trip;
       return commitTrip(memo.trim() ? { ...rest, memo: memo.trim() } : rest);

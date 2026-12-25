@@ -1,6 +1,6 @@
 // What this device has saved, and which screen is open.
 import * as core from './core.js';
-import { $dialog, hideToast, openingDay, toast } from './ui.js';
+import { $dialog, hideToast, openingDay, toast, toastNext } from './ui.js';
 import { loses, remember, store } from './vault.js';
 
 const KEY = 'trip-line';
@@ -51,6 +51,7 @@ export function damagedData() {
 // `why` names what is about to go or be replaced; the state before it is then kept as an old version.
 export function commit(next, why = '') {
   const text = JSON.stringify(next);
+  let pushedOut = 0;
   try {
     core.parseState(text);
   } catch (error) {
@@ -64,7 +65,7 @@ export function commit(next, why = '') {
     if (unreadable && !setAside(storedText)) localStorage.setItem(`${DAMAGED}${Date.now()}`, storedText);
     unreadable = false;
     remember(storedText, why || loses(state, next));
-    store(text);
+    pushedOut = store(text);
   } catch {
     return '存不進這支手機：空間不足，或瀏覽器禁止儲存。';
   }
@@ -72,6 +73,7 @@ export function commit(next, why = '') {
   state = next;
   hideToast(); // An offer to undo an older change no longer applies.
   draw();
+  if (pushedOut) toastNext(`手機空間不夠，先清掉了回收筒裡最舊的 ${pushedOut} 趟。關掉行程線之前，還能到回收筒復原。`);
   return null;
 }
 

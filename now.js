@@ -1,6 +1,6 @@
 // On the way: the next stop, when to set out, the weather, and what is still to come today.
 import * as core from './core.js';
-import { spanText, toClock, toMinutes } from './day.js';
+import { clockText, spanText, toClock, toMinutes } from './day.js';
 import { showMe, whereNow } from './map.js';
 import { diaryCard } from './memories.js';
 import { editExpense } from './money.js';
@@ -104,7 +104,7 @@ export function nowView(trip, date) {
   const been = stops.filter((s) => s.done);
   const ahead = planOf(trip, stops).filter(({ stop }) => !stop.done && stop !== next);
   const row = ({ stop, arrive, guessed }) => h('li', {}, h('button', { id: `ahead-${stop.id}`, onclick: () => showStop(trip, stop) },
-    h('time', {}, arrive === null ? '' : guessed ? `約 ${toClock(arrive)}` : toClock(arrive)), h('span', {}, stop.name), stop.kind ? icon(stop.kind) : null));
+    h('time', {}, arrive === null ? '' : guessed ? `約 ${clockText(arrive)}` : toClock(arrive)), h('span', {}, stop.name), stop.kind ? icon(stop.kind) : null));
   return h('div', { className: 'list now' },
     nextSign(trip, date),
     h('div', { className: 'quick' },

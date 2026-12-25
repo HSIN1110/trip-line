@@ -17,6 +17,9 @@ export function publicNote(note) {
   return parts.filter((part) => !isPrivate(part)).join('').replace(/\s*\n\s*/g, '\n').trim().replace(/[，；,;]$/, '');
 }
 
+// The trip as others get it: with no notes at all, or with what of them is not private.
+export const publicTrip = (trip, { notes = false } = {}) => ({ ...trip, stops: trip.stops.map((stop) => ({ ...stop, note: notes ? publicNote(stop.note) : '' })) });
+
 export function publicName(name, kind = '景點') {
   const kept = linkify(name).filter((part) => !part.href).join('').replace(LONG_NUMBER, '').replace(/[（(]\s*[)）]/g, '');
   return kept.replace(/\s+/g, ' ').trim() || kind;

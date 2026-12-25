@@ -16,6 +16,7 @@ export const LEFT = 322;
 export const RIGHT = 1022;
 const TIMES = 200; // times end here
 const BEND = 120;
+const DAY = 1440; // minutes
 
 // A unit is a piece of the page that cannot be cut: its height, how to draw it, whether it stays with the next one, and
 // where the line has a station (`dot`) and what the line looks like from there on.
@@ -85,7 +86,9 @@ function headUnit({ pen, look, style, color, entry: { stop, arrive, guessed, lea
         const font = figure(guessed ? style.time * 0.8 : style.time);
         put(ctx, words, TIMES, y + dot + style.time * 0.35, font, guessed ? quiet : strong, 'right');
       }
-      if (leave !== null) put(ctx, `${toClock(leave)} 離開`, TIMES, y + dot + style.time * 0.35 + style.leave * 1.4, figure(style.leave, 400), quiet, 'right');
+      if (arrive >= DAY) put(ctx, '隔天', TIMES, y + dot - style.time * 0.6, text(style.leave), quiet, 'right');
+      const later = leave >= DAY && !(arrive >= DAY) ? '隔天 ' : '';
+      if (leave !== null) put(ctx, `${later}${toClock(leave)} 離開`, TIMES, y + dot + style.time * 0.35 + style.leave * 1.4, figure(style.leave * (later ? 0.82 : 1), 400), quiet, 'right');
       names.forEach((words, i) => put(ctx, words, LEFT, y + base + i * line, nameFont, look.ink));
       if (stop.kind) icon(ctx, stop.kind, LEFT + pen.width(names.at(-1), nameFont) + style.name, y + base + (names.length - 1) * line - style.name * 0.37, style.name * 0.98, color);
     },

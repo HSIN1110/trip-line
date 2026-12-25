@@ -1,6 +1,6 @@
 // The screens that keep trips safe: backups, deleted trips, old versions.
 import { hideToast, $dialog, dateRange, dayLabel, h, icon, menu, openForm, openSheet, openingDay, toast } from './ui.js';
-import { keepPhotos, photosIn } from './photos.js';
+import { keepPhotos, photosHere, photosIn } from './photos.js';
 import { saveFile } from './send.js';
 import { commit, commitUndoable, damagedData, go, redraw, state } from './state.js';
 import { BIN_DAYS, backupDue, binTrip, binned, comparePlans, dayOf, emptyBin, findNewer, lastExport, makeBackup, mergeTrips, noteExport, postponeBackup, readBackup, unbin, versionText, versions } from './vault.js';
@@ -72,10 +72,14 @@ async function readFile(file) {
     toast(`沒有匯入。${error.message}原本的資料沒有變動。`);
     return;
   }
+  // Photos that trips here refer to but this device does not have, as after a backup without them. The file can bring them.
+  const known = photosIn(state.trips).filter((id) => found.photos.has(id));
+  const here = await photosHere(known).catch(() => new Set(known));
+  const absent = known.filter((id) => !here.has(id));
   hideToast();
   const missing = photosIn(found.trips).length - found.photos.size;
   const open = () => chooseTrips({
-    ...found, title: '匯入備份', verb: '匯入', why: '匯入備份', ticked: ['new'],
+    ...found, absent, title: '匯入備份', verb: '匯入', why: '匯入備份', ticked: ['new'],
     intro: `檔案裡有 ${found.trips.length} 趟旅程，沒勾的不會動。${missing ? `有 ${missing} 張照片不在檔案裡。` : ''}`,
     words: { new: '這台裝置上沒有', changed: '會取代現在的。差別：', same: '和現在的一樣' },
   });
@@ -85,39 +89,50 @@ async function readFile(file) {
 }
 
 // Trips from a backup or an old version, each with what it is to the ones here. Nothing without a tick is touched.
-function chooseTrips({ title, intro, trips, photos, verb, why, words, ticked }) {
+// `absent` are photos that only have to come back to the trips that are here.
+function chooseTrips({ title, intro, trips, photos, absent = [], verb, why, words, ticked }) {
   const order = ['new', 'changed', 'twin', 'same'];
   const rows = comparePlans(state.trips, trips).sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status));
   const first = rows.some((row) => ticked[0] === row.status) ? ticked[0] : ticked[1];
   const text = ({ status, detail }) => ({ ...words, changed: `${words.changed}${detail}`, twin: '已經有一趟同名、同一天出發的，會變成兩趟' })[status];
-  const list = h('fieldset', { className: 'vault-list' }, h('legend', { className: 'sr' }, '旅程'), ...rows.map((row) => h(row.status === 'same' ? 'div' : 'label', { className: 'check vault-trip' },
+  const mend = h('input', { type: 'checkbox', name: 'photos', checked: true });
+  const mending = absent.length ? h('label', { className: 'check vault-trip' }, mend, h('span', {}, h('strong', {}, `補回缺少的 ${absent.length} 張照片`), h('small', {}, '現在的旅程少了這些照片，檔案裡有。旅程內容不會變'))) : null;
+  const list = h('fieldset', { className: 'vault-list' }, h('legend', { className: 'sr' }, '旅程'), mending, ...rows.map((row) => h(row.status === 'same' ? 'div' : 'label', { className: 'check vault-trip' },
     row.status === 'same' ? icon('check') : h('input', { type: 'checkbox', value: row.trip.id, checked: row.status === first }),
     h('span', {}, h('strong', {}, row.trip.name), h('small', {}, `${dateRange(row.trip)}，${row.trip.stops.length} 個景點`), h('small', { className: row.less ? 'danger' : '' }, text(row))))));
-  const chosen = () => [...list.querySelectorAll(':checked')].map((box) => box.value);
+  const chosen = () => [...list.querySelectorAll(':checked')].filter((box) => box !== mend).map((box) => box.value);
+  const back = () => (mending && mend.checked ? absent : []);
   const status = h('p', { className: 'error', role: 'alert' });
   const button = h('button', { type: 'button', className: 'primary', onclick: () => finish() });
   const count = () => {
-    const { length } = chosen();
-    button.disabled = !length;
-    button.textContent = length ? `${verb}勾選的 ${length} 趟` : '先勾選旅程';
+    const [{ length }, { length: photosBack }] = [chosen(), back()];
+    button.disabled = !length && !photosBack;
+    button.textContent = [length ? `${verb}勾選的 ${length} 趟` : '', photosBack ? `補回 ${photosBack} 張照片` : ''].filter(Boolean).join('，') || '先勾選旅程';
   };
   const finish = async () => {
     const ids = chosen();
-    const pictures = photosIn(trips.filter((trip) => ids.includes(trip.id))).filter((id) => photos.has(id)).map((id) => [id, photos.get(id)]);
+    const returned = back();
+    const pictures = [...new Set([...returned, ...photosIn(trips.filter((trip) => ids.includes(trip.id))).filter((id) => photos.has(id))])].map((id) => [id, photos.get(id)]);
+    // Closing this sheet, in whatever way, means no: from then on nothing may be saved.
+    const wanted = () => $dialog.open && list.isConnected;
     button.disabled = true;
     list.disabled = true;
     // Photos first: cut short, there are some photos too many, which get tidied up, but no trip without its photos.
-    const lost = pictures.length - await keepPhotos(pictures, (done) => { button.textContent = `正在放進照片 ${done}／${pictures.length}`; });
-    const error = commitUndoable({ ...state, trips: mergeTrips(state.trips, trips, ids) }, `已${verb} ${ids.length} 趟旅程${lost ? `，但有 ${lost} 張照片放不進來` : ''}。`, why);
-    if (!list.isConnected) { if (error) toast(error); return; }
+    const { kept, takeBack } = await keepPhotos(pictures, (done) => { button.textContent = `正在放進照片 ${done}／${pictures.length}`; return wanted(); });
+    const lost = pictures.length - kept;
+    if (!wanted()) { await takeBack(); redraw(); toast(`已取消${verb}，旅程沒有變動。`); return; }
+    const done = [ids.length ? `已${verb} ${ids.length} 趟旅程` : '', returned.length && !lost ? `${ids.length ? '' : '已'}補回 ${returned.length} 張照片` : '', lost ? `${ids.length ? '但' : ''}有 ${lost} 張照片放不進來` : ''].filter(Boolean).join('，');
+    if (!ids.length) { $dialog.close(); redraw(); toast(`${done}。`); return; }
+    const error = commitUndoable({ ...state, trips: mergeTrips(state.trips, trips, ids) }, `${done}。`, why);
     if (!error) { $dialog.close(); return; }
     status.textContent = error;
+    await takeBack();
     list.disabled = false;
     count();
   };
   list.addEventListener('change', count);
   count();
-  openSheet(title, [h('p', {}, intro), list, status, rows.every((row) => row.status === 'same') ? null : h('div', { className: 'actions' }, button)], '取消');
+  openSheet(title, [h('p', {}, intro), list, status, rows.every((row) => row.status === 'same') && !mending ? null : h('div', { className: 'actions' }, button)], '取消');
 }
 
 function openBin() {

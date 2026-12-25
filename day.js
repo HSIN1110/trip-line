@@ -1,9 +1,11 @@
 // How a day runs: when one gets somewhere and leaves again, what does not fit, and a shorter way round.
-import { distanceKm, weekday } from './core.js';
+import { addDays, distanceKm, weekday } from './core.js';
 
 export const toMinutes = (text) => Number(text.slice(0, 2)) * 60 + Number(text.slice(3));
 const two = (n) => String(n).padStart(2, '0');
 export const toClock = (total) => `${two(Math.floor(total / 60) % 24)}:${two(Math.round(total) % 60)}`;
+// The same, but saying so when midnight has passed since the day began.
+export const clockText = (total) => `${total < 1440 ? '' : total < 2880 ? '隔天 ' : `${Math.floor(total / 1440)} 天後 `}${toClock(total)}`;
 export function spanText(minutes) {
   const [hours, rest] = [Math.floor(minutes / 60), Math.round(minutes % 60)];
   return [hours ? `${hours} 小時` : '', rest || !hours ? `${rest} 分` : ''].filter(Boolean).join(' ');
@@ -27,13 +29,22 @@ export function dayPlan(stops, ride) {
   });
 }
 
+// The day whose opening hours count on arriving. After midnight that is the next one, except where they are still open
+// from the evening before.
+function openingDate({ date, open, close }, arrive) {
+  const nights = arrive === null ? 0 : Math.floor(arrive / 1440);
+  const stillOpen = nights > 0 && open && close && open > close && toClock(arrive) < close;
+  return addDays(date, stillOpen ? nights - 1 : nights);
+}
+
 // What to know before setting out, in the words shown beside the stop.
 export function stopAlerts({ stop, way, arrive, spare, staying }) {
   const alerts = [];
-  if (spare !== null && spare < 0) alerts.push(way === null && !staying ? '排在上一站之前的時間' : `趕不上，最快 ${toClock(arrive - spare)} 才會到`);
+  if (spare !== null && spare < 0) alerts.push(way === null && !staying ? '排在上一站之前的時間' : `趕不上，最快 ${clockText(arrive - spare)} 才會到`);
   else if (spare === 0 && way === null && !staying) alerts.push('和上一站同一個時間');
   else if (spare !== null && spare < 10 && way !== null && (staying || spare < 5)) alerts.push(spare ? `有點趕，路上只多 ${spare} 分` : '時間剛剛好，路上不能耽擱');
-  if (stop.shut?.includes('日一二三四五六'.indexOf(weekday(stop.date)))) alerts.push(`星期${weekday(stop.date)}公休`);
+  const day = weekday(openingDate(stop, arrive));
+  if (stop.shut?.includes('日一二三四五六'.indexOf(day))) alerts.push(`星期${day}公休`);
   if (arrive !== null && (stop.open || stop.close)) {
     const [open, close] = [toMinutes(stop.open ?? '00:00'), toMinutes(stop.close ?? '23:59')];
     const now = arrive % 1440;

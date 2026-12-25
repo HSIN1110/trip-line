@@ -196,7 +196,7 @@ h1:focus-visible, h2:focus-visible { outline: none; }
 .quick > * { flex-direction: column; gap: 2px; min-height: 60px; padding: 6px; }
 .now h2 { padding: 14px 14px 2px; font-size: 14px; font-weight: 700; color: var(--muted); }
 .ahead { padding: 0 6px 10px; }
-.ahead button { display: grid; grid-template-columns: 76px 1fr auto; gap: 10px; align-items: center; width: 100%; padding: 8px; text-align: left; }
+.ahead button { display: grid; grid-template-columns: minmax(76px, max-content) 1fr auto; gap: 10px; align-items: center; width: 100%; padding: 8px; text-align: left; }
 .ahead time { font: 16px/1.4 var(--figure); white-space: nowrap; }
 .ahead span { overflow-wrap: anywhere; }
 .ahead .icon { color: var(--muted); }
@@ -271,6 +271,7 @@ summary::before { content: ""; width: 7px; height: 7px; margin: 0 10px 2px 4px; 
 .figures small { margin-left: 4px; font: 600 14px/1 var(--text); }
 .figures span { color: var(--muted); font-size: 13px; }
 .reading li { display: grid; grid-template-columns: 52px 1fr; gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--rule); }
+.reading li > :only-child { grid-column: 1 / -1; }
 .reading time { font: 16px/1.6 var(--figure); }
 .reading span { min-width: 0; overflow-wrap: anywhere; }
 .reading small { display: block; color: var(--muted); font-size: 14px; white-space: pre-line; }

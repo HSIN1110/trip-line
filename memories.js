@@ -26,7 +26,7 @@ function editDiary(trip, date) {
   openForm({
     title: `${dayLabel(date)}的日記`, submit: '儲存', typing: true, shown: photos.redraw,
     body: [
-      h('label', {}, '只存在這台裝置，分享連結不會帶出去', h('textarea', { name: 'text', value: page?.text ?? '', rows: 6, maxLength: 5000, autofocus: true, placeholder: '今天最喜歡什麼？' })),
+      h('label', {}, '只存在這台裝置，分享時不會帶出去', h('textarea', { name: 'text', value: page?.text ?? '', rows: 6, maxLength: 5000, autofocus: true, placeholder: '今天最喜歡什麼？' })),
       photos.node,
     ],
     save({ text }) {

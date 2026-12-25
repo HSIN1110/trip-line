@@ -13,6 +13,7 @@ import { saveFile, send } from './send.js';
 import { commit, commitTrip, go, goHome, newId, state } from './state.js';
 import { COVERS, THEMES } from './themes.js';
 import { throwAway } from './vaultviews.js';
+import { publicTrip } from './wording.js';
 import { $dialog, AMOUNT_HELP, chips, dateRange, field, h, icon, installed, menu, onIPhone, onPhone, openForm, openingDay, openSheet, select, toast, dayLabel, linked, today } from './ui.js';
 
 // LINE opens links in its own browser, which forgets everything; this parameter asks for the real one.
@@ -39,11 +40,19 @@ export function shareDay(trip, date) {
 }
 
 function shareSheet(trip, { day = false } = {}) {
-  // Started before the tap: phones only open the share menu straight from a tap, not after a wait.
-  const data = encodeTrip(trip).catch(() => '');
-  let ready;
-  data.then((text) => { ready = text; });
+  // People write codes into notes, so these only go along when someone says so, and then without what looks private.
+  const versions = [false, true].map((notes) => {
+    const plan = publicTrip(trip, { notes });
+    // Started before the tap: phones only open the share menu straight from a tap, not after a wait.
+    const version = { plan, data: encodeTrip(plan).catch(() => '') };
+    version.data.then((text) => { version.ready = text; });
+    return version;
+  });
+  const noted = versions[1].plan.stops.filter((s) => s.note);
+  const tick = h('input', { type: 'checkbox', name: 'notes' });
+  const chosen = () => versions[Number(tick.checked)];
   const withLink = (kind) => async () => {
+    const { ready, data } = chosen();
     const text = ready ?? await data;
     const url = text && shareUrl(text, kind);
     if (url && url.length <= LONGEST) { send({ title: trip.name, url, copied: onlyHere ? '已複製，但現在只有這台電腦打得開。放上網之後，朋友才點得開。' : undefined }); return; }
@@ -51,13 +60,16 @@ function shareSheet(trip, { day = false } = {}) {
     toast('這趟旅程太長，或手機系統太舊，做不成連結。可以改傳文字版。');
   };
   openSheet(`分享${day ? '這一天' : '旅程'}`, [
-    h('p', { className: 'when' }, '會帶出景點、時間和備註，不含花費、清單、訂位、照片和重要資訊。'),
+    h('p', { className: 'when' }, '會帶出景點和時間，不含花費、清單、訂位、照片、日記和重要資訊。'),
+    noted.length ? h('label', { className: 'check' }, tick, h('span', {}, '連備註一起傳')) : null,
+    noted.length ? h('p', { className: 'hint' }, '電話、網址、代號和密碼會先拿掉，但不一定抓得乾淨，請先看過。') : null,
+    noted.length ? h('details', { className: 'extra' }, h('summary', {}, `看看會傳出去的 ${noted.length} 則備註`), h('ul', { className: 'reading' }, ...noted.map((s) => h('li', {}, h('span', {}, h('strong', {}, s.name), h('small', {}, s.note)))))) : null,
     menu(
       ['傳連結給朋友', '朋友點開就能看，也能加進自己的行程線', withLink('join')],
       ['傳只能看的連結', '點開就能看，沒有加進去的按鈕', withLink('view')],
       ['傳文字版', '每天的時間和景點，適合貼到 LINE 群組', () => send({ title: trip.name, text: tripText(trip) })],
-      ['做成圖片', '一張好看的行程圖，直接傳給大家', () => makePictures(trip)],
-      day ? null : ['做成 PDF 手冊', '可以列印，也能在手機上翻', () => askBooklet(trip)],
+      ['做成圖片', '一張好看的行程圖，直接傳給大家', () => makePictures(chosen().plan)],
+      day ? null : ['做成 PDF 手冊', '可以列印，也能在手機上翻', () => askBooklet(trip, chosen().plan)],
     )]);
 }
 
@@ -130,6 +142,9 @@ export function editTrip(trip) {
       };
       const wrong = core.tripProblem(next);
       if (wrong) return wrong;
+      // A trip that keeps its length takes its diary along.
+      const written = trip && core.tripDays(trip).length !== core.tripDays(next).length ? core.diaryLeftOut(trip, next) : [];
+      if (written.length) return `新日期會少掉有寫日記的 ${written.map(core.shortDate).join('、')}。請先把那幾天的日記存到別處並清空，再縮短旅程。`;
       if (trip) return commitTrip(next);
       const error = commit({ ...state, trips: [...state.trips, next] });
       if (!error) go(next, openingDay(next), 'plan');
@@ -222,40 +237,49 @@ const reading = (trip) => h('details', { className: 'extra', open: trip.stops.le
   return stops.length ? h('section', {}, h('h3', {}, `第 ${i + 1} 天 ${dayLabel(date)}`), h('ol', { className: 'reading' }, ...stops.map((s) => h('li', {}, h('time', {}, s.time), h('span', {}, h('strong', {}, s.name), s.note ? h('small', {}, ...linked(s.note)) : null))))) : null;
 }).filter(Boolean));
 
+// What others get has a drawing on its cover. The own photo takes its place only when someone asks for it here.
+const coverChoice = (trip, own, again) => (trip.photo ? [
+  h('p', { className: 'hint' }, own ? '封面是你的照片，收到的人都看得到。' : '封面用插畫，沒有放你的照片。'),
+  h('div', { className: 'softs' }, h('button', { type: 'button', className: 'soft', onclick: () => again({ own: !own }) }, own ? '改用插畫當封面' : '改放我的封面照片')),
+] : []);
+
 // Drawn first, sent with a second tap: phones only open the share menu straight from a tap.
-async function makePictures(trip) {
+async function makePictures(trip, { own = false } = {}) {
   openSheet('做成圖片', [h('p', { role: 'status' }, '正在畫圖，請等一下。')], '取消');
   const sheet = $dialog.firstChild;
   try {
     const { tripPictures } = await import('./poster.js');
-    if (trip.photo) await photoReady(trip.photo);
-    const pictures = await tripPictures(trip, { look: printLook(trip) });
-    if ($dialog.open && $dialog.firstChild === sheet) offerFiles('行程圖片', pictures.map(({ name, blob }) => new File([blob], name, { type: blob.type })), true);
+    if (own) await photoReady(trip.photo);
+    const pictures = await tripPictures(trip, { look: printLook(trip, { own }) });
+    if ($dialog.open && $dialog.firstChild === sheet) offerFiles('行程圖片', pictures.map(({ name, blob }) => new File([blob], name, { type: blob.type })), { show: true, cover: coverChoice(trip, own, (choice) => makePictures(trip, choice)) });
   } catch { if ($dialog.open && $dialog.firstChild === sheet) { $dialog.close(); toast('這支手機畫不出圖片，可以改傳文字版。'); } }
 }
 // Codes, phone numbers and the door code are for the bag, not for everybody.
-function askBooklet(trip) {
+function askBooklet(trip, plan) {
   openSheet('做成 PDF 手冊', [menu(
-    ['傳給別人', '每天的行程和備註', () => makeBooklet(trip, ['plan'])],
-    ['自己帶著', '再加上訂位代號、清單、聯絡人和重要資訊', () => makeBooklet(trip, ['plan', 'bookings', 'checklist', 'contacts'])],
+    ['傳給別人', plan.stops.some((s) => s.note) ? '每天的行程，和剛才勾選的備註' : '每天的行程，不含備註', () => makeBooklet(plan)],
+    ['自己帶著', '再加上備註、訂位代號、清單、聯絡人和重要資訊', () => makeBooklet(trip, { own: true, all: true })],
   )]);
 }
-async function makeBooklet(trip, parts) {
+async function makeBooklet(trip, { own = false, all = false } = {}) {
   openSheet('做成 PDF 手冊', [h('p', { role: 'status' }, '正在排版，天數多的話要等幾秒。')], '取消');
   const sheet = $dialog.firstChild;
   try {
     const { tripBooklet } = await import('./poster.js');
-    if (trip.photo) await photoReady(trip.photo);
-    const blob = await tripBooklet(trip, { parts, look: printLook(trip) });
-    if ($dialog.open && $dialog.firstChild === sheet) offerFiles('旅遊手冊', [new File([blob], `${trip.name}.pdf`, { type: 'application/pdf' })], false, parts.length > 1 ? '排好了。裡面有訂位代號和重要資訊，留著自己用就好。' : '排好了。只有每天的行程，可以傳給別人。');
+    if (own && trip.photo) await photoReady(trip.photo);
+    const blob = await tripBooklet(trip, { parts: all ? ['plan', 'bookings', 'checklist', 'contacts'] : ['plan'], look: printLook(trip, { own }) });
+    if ($dialog.open && $dialog.firstChild === sheet) offerFiles('旅遊手冊', [new File([blob], `${trip.name}.pdf`, { type: 'application/pdf' })], {
+      words: all ? '排好了。裡面有訂位代號和重要資訊，留著自己用就好。' : '排好了。只有每天的行程，可以傳給別人。', cover: all ? [] : coverChoice(trip, own, (choice) => makeBooklet(trip, choice)),
+    });
   } catch { if ($dialog.open && $dialog.firstChild === sheet) { $dialog.close(); toast('這支手機做不出 PDF，可以改用圖片或文字版。'); } }
 }
-function offerFiles(title, files, show, words = '') {
+function offerFiles(title, files, { show = false, words = '', cover = [] }) {
   const urls = files.map((file) => URL.createObjectURL(file));
   $dialog.addEventListener('close', () => setTimeout(() => urls.forEach((url) => URL.revokeObjectURL(url)), 60000), { once: true });
   const shares = onPhone() && navigator.canShare?.({ files });
   openSheet(title, [
     show ? h('div', { className: 'pictures' }, ...urls.map((url, i) => h('img', { src: url, alt: `行程圖片第 ${i + 1} 張` }))) : h('p', {}, words),
+    ...cover,
     h('div', { className: 'actions' },
       shares ? h('button', { type: 'button', className: 'primary', onclick: () => navigator.share({ files }).catch(() => { /* closed */ }) }, '傳出去') : null,
       ...files.map((file, i) => h('a', { className: shares ? 'outline' : 'primary', href: urls[i], download: file.name }, files.length > 1 ? `存第 ${i + 1} 張` : '存起來'))),

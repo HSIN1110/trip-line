@@ -210,7 +210,8 @@ export function editStop(trip, stop, { seek = false } = {}) {
       select('日期', 'date', stop.date ?? '', [...dayOptions(trip), ['', '先收藏，之後再排']]),
       h('div', { className: 'pair even' }, field('時間（可不填）', 'time', stop.time ?? '', { type: 'time' }),
         select('待多久', 'stay', String(stop.stay ?? ''), [['', '不設定'], ...stays.map((minutes) => [String(minutes), spanText(minutes)])])),
-      h('label', {}, '備註', h('textarea', { name: 'note', value: stop.note ?? '', rows: 2, maxLength: 1000, placeholder: '訂位、門票、電話' })),
+      h('label', {}, '備註', h('textarea', { name: 'note', value: stop.note ?? '', rows: 2, maxLength: 1000, placeholder: '例如：幾號出口、必點的菜' })),
+      h('p', { className: 'hint' }, '訂位代號和密碼請寫在「準備」，那裡的內容不會分享出去。'),
       h('details', { className: 'extra', open: more }, h('summary', {}, '營業時間和網址'),
         h('div', { className: 'pair even' }, field('開門', 'open', stop.open ?? '', { type: 'time' }), field('關門', 'close', stop.close ?? '', { type: 'time' })),
         chips('公休日', 'shut', WEEK, (stop.shut ?? []).map(String), 'checkbox'),
@@ -247,14 +248,15 @@ function without({ ideas, ...trip }, id) {
 }
 
 // Among the stops of a day, or among the places kept for later.
-function put(trip, old, place, date, time, photos) {
+function put(trip, old, plain, date, time, photos) {
+  const place = { ...plain, ...(photos.length && { photos }) };
   if (!date) {
     const known = trip.ideas ?? [];
     const ideas = known.some((idea) => idea.id === place.id) ? known.map((idea) => (idea.id === place.id ? place : idea)) : [...known, place];
     return { ...without(trip, place.id), ideas };
   }
   const { by, ride, done } = old;
-  const stop = { ...place, date, time, ...(by && { by }), ...(ride && { ride }), ...(done && { done }), ...(photos.length && { photos }) };
+  const stop = { ...place, date, time, ...(by && { by }), ...(ride && { ride }), ...(done && { done }) };
   const { stops: _, ...rest } = without(trip, place.id);
   return { ...rest, stops: core.saveStop(trip.stops, stop) };
 }

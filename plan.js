@@ -1,6 +1,6 @@
 // The day-by-day plan: choosing a day and how to look at it, the list along the line, the map, and changing the order.
 import * as core from './core.js';
-import { shorterOrder, spanText, stopAlerts, toClock } from './day.js';
+import { clockText, shorterOrder, spanText, stopAlerts } from './day.js';
 import { drawMap, lookAt, mapNode, mapNote, showMe } from './map.js';
 import { diaryCard } from './memories.js';
 import { nowView, refreshSign, weatherLine } from './now.js';
@@ -122,7 +122,7 @@ function daySummary(trip, date, stops, plan) {
   const part = (name, label, text) => h('span', {}, icon(name), h('span', { className: 'sr' }, label), text);
   return h('p', { className: 'glance' },
     part('list', '共', `${stops.length} 站`),
-    times.length ? part('clock', '時間', times.length > 1 ? `${toClock(Math.min(...times))}–${toClock(Math.max(...times))}` : toClock(times[0])) : null,
+    times.length ? part('clock', '時間', times.length > 1 ? `${clockText(Math.min(...times))}–${clockText(Math.max(...times))}` : clockText(times[0])) : null,
     walked ? part('walk', '走路約', distanceText(walked)) : null,
     rides ? part('transit', '搭車約', spanText(rides)) : null,
     spent ? part('budget', '花了', core.formatAmount(spent, trip.currency)) : null);
@@ -132,8 +132,8 @@ function stopRow({ trip, stops, i, entry, alerts, moving, arrange }) {
   const stop = stops[i];
   const { arrive, leave, guessed } = entry;
   const meta = [
-    moving ? stop.time : guessed && arrive !== null ? `預計 ${toClock(arrive)} 到` : '',
-    !moving && stop.stay ? `待 ${spanText(stop.stay)}` : '', !moving && leave !== null ? `${toClock(leave)} 離開` : '',
+    moving ? stop.time : guessed && arrive !== null ? `預計 ${clockText(arrive)} 到` : '',
+    !moving && stop.stay ? `待 ${spanText(stop.stay)}` : '', !moving && leave !== null ? `${clockText(leave)} 離開` : '',
     !moving && stop.lat === null ? '尚未標在地圖上' : '',
   ].filter(Boolean).join('，');
   return h('li', { className: stop.done ? 'stop done' : 'stop' },

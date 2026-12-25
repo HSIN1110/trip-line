@@ -139,6 +139,13 @@ export async function tidyPhotos(ids, now = Date.now()) {
   return unused(old).length;
 }
 
+// Which of these photos are on this device.
+export async function photosHere(ids) {
+  if (!ids.length) return new Set();
+  const keys = await step('readonly', ['photos'], (photos) => ids.map((id) => photos.getKey(id)));
+  return new Set(ids.filter((_, i) => keys[i] !== undefined));
+}
+
 // For a backup: the photo as text, or null when it is not here.
 export async function photoData(id) {
   const [photo] = await readPhotos([id]);
@@ -152,25 +159,37 @@ export async function photoData(id) {
 }
 
 // Puts photos from a backup ([id, text] pairs) back under their ids. One that is here already stays as it is.
-// Resolves to how many made it.
+// `progress` hears of each one, and stops it by answering false. Resolves to how many made it (`kept`), and to a way of
+// taking out again those that were not here before (`takeBack`).
 export async function keepPhotos(pictures, progress = () => {}) {
   let kept = 0;
+  const added = new Map();
+  const takeBack = async () => {
+    // One that another tab has put here since has a time of its own, and stays.
+    await step('readwrite', ['photos'], (photos) => {
+      for (const [id, at] of added) { const own = photos.get(id); own.onsuccess = () => { if (own.result?.at === at) photos.delete(id); }; }
+    }).catch(() => { /* the daily tidying finds those that no trip refers to */ });
+    for (const id of added.keys()) if (addresses.has(id)) forget(id);
+  };
   for (const [id, text] of pictures) {
     try {
       const photo = unpack(text);
       await step('readwrite', ['photos'], (photos) => {
         const own = photos.get(id);
-        own.onsuccess = () => photos.put({ ...(own.result ?? photo), at: photo.at }, id);
+        own.onsuccess = () => {
+          if (!own.result) added.set(id, photo.at);
+          photos.put({ ...(own.result ?? photo), at: photo.at }, id);
+        };
       });
     } catch (error) {
       if (error.name === 'InvalidCharacterError') continue; // Only this one is damaged.
-      return kept;
+      return { kept, takeBack };
     }
     asked.delete(id);
     kept += 1;
-    progress(kept);
+    if (progress(kept) === false) break;
   }
-  return kept;
+  return { kept, takeBack };
 }
 function unpack(text) {
   const [head, data] = text.split(',');

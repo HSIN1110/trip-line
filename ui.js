@@ -77,6 +77,10 @@ export function toast(message, action = null, ms = action ? 7000 : 4000) {
   if (ms) toastTimer = setTimeout(hideToast, ms);
 }
 export const toastShown = () => $toast.hasChildNodes();
+// Said once nothing else is being said, so that an offer to undo is not cut short.
+export function toastNext(message) {
+  setTimeout(() => { if (toastShown()) setTimeout(toastNext, 1000, message); else toast(message, null, 12000); });
+}
 
 export const LINES = ['#b3273e', '#2563a8', '#23745a', '#95590d', '#67489c', '#1b7280', '#8c4f3a'];
 export const colorAt = (index) => LINES[index % LINES.length];

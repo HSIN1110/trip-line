@@ -64,16 +64,21 @@ export function movedEnd({ startDate, endDate }, newStart) {
 
 // Bookings stay on the date they were made for, whatever happens to the plan.
 export function withDates(trip, startDate, endDate) {
-  const from = tripDays(trip);
-  const to = tripDays({ startDate, endDate });
   const next = { ...trip, startDate, endDate };
-  if (from.length !== to.length) return next;
-  const shift = (item) => ({ ...item, date: to[from.indexOf(item.date)] });
+  if (tripDays(trip).length !== tripDays(next).length) return next;
   const later = daysBetween(trip.startDate, startDate);
+  // Counted in days, as a page of the diary can lie outside the trip since it was made shorter.
+  const shift = (item) => ({ ...item, date: addDays(item.date, later) });
   return {
     ...next, stops: trip.stops.map(shift), expenses: trip.expenses.map(shift), ...(trip.diary && { diary: trip.diary.map(shift) }),
     ...(trip.checklist && { checklist: trip.checklist.map((item) => (item.due ? { ...item, due: addDays(item.due, later) } : item)) }),
   };
+}
+
+// The days with a diary that new dates would leave out of the trip, where nobody finds them any more.
+export function diaryLeftOut(trip, { startDate, endDate }) {
+  const within = (date, from, to) => date >= from && date <= to;
+  return (trip.diary ?? []).map((page) => page.date).filter((date) => within(date, trip.startDate, trip.endDate) && !within(date, startDate, endDate));
 }
 
 export function parseAmount(text, currency) {
@@ -121,6 +126,18 @@ export function sharesOf({ id, amount, shares, sharedBy }, people) {
   // What does not divide evenly falls to someone else each time, whatever happens to the other expenses.
   const turn = [...id].reduce((sum, char) => sum + char.charCodeAt(0), 0);
   return new Map(among.map((person, i) => [person, Math.floor(amount / among.length) + ((i + turn) % among.length < amount % among.length ? 1 : 0)]));
+}
+
+// A total split the way `parts` are to each other, in whole units that add up to it exactly.
+export function splitLike(total, parts) {
+  const sum = parts.reduce((a, b) => a + b, 0);
+  const exact = parts.map((part) => total * part / sum);
+  const whole = exact.map(Math.floor);
+  const missing = total - whole.reduce((a, b) => a + b, 0);
+  // What is missing goes to those who lost most by rounding down.
+  const order = parts.map((_, i) => i).sort((a, b) => (exact[b] - whole[b]) - (exact[a] - whole[a]) || parts[b] - parts[a] || a - b);
+  for (const i of order.slice(0, missing)) whole[i] += 1;
+  return whole;
 }
 
 // What each person paid for, what they used themselves, and on what.
@@ -212,7 +229,7 @@ export function planIdea({ ideas, ...trip }, id, date) {
   return { ...trip, ...(rest.length && { ideas: rest }), stops: saveStop(trip.stops, { ...idea, date, time: '' }) };
 }
 export function keepForLater(trip, id) {
-  const { date, time, done, by, ride, photos, ...idea } = trip.stops.find((s) => s.id === id);
+  const { date, time, done, by, ride, ...idea } = trip.stops.find((s) => s.id === id);
   return { ...trip, stops: trip.stops.filter((s) => s.id !== id), ideas: [...(trip.ideas ?? []), idea] };
 }
 
@@ -288,6 +305,7 @@ function parsePlace(raw) {
       shut: (days) => must(days, isSet(days, within(0, 6)), '公休日不對。'),
       url: (url) => must(url, isLink(url), '景點網址不對。'),
       country: (code) => must(code, isCountry(code), '景點的國家不對。'),
+      photos: parsePhotos,
     }),
   };
 }
@@ -302,7 +320,6 @@ function parseStop(raw) {
       done: (done) => must(done, done === true, '景點狀態不對。'),
       by: (by) => must(by, MOVES.includes(by), '交通方式不對。'),
       ride: (ride) => must(ride, isMinutes(ride), '交通時間不對。'),
-      photos: parsePhotos,
     }),
   };
 }
@@ -361,6 +378,12 @@ function parsePayment(raw, people) {
   return { id: raw.id, from: raw.from, to: raw.to, amount: raw.amount };
 }
 
+function parseShares(list, total, people) {
+  const fits = Array.isArray(list) && isSet(list.map((share) => share?.id), (id) => people.includes(id)) && list.every((share) => isMoney(share.amount) && share.amount > 0)
+    && list.reduce((sum, share) => sum + share.amount, 0) === total;
+  return must(list, fits, '分帳的金額加起來不對。').map(({ id, amount }) => ({ id, amount }));
+}
+
 function parseExpense(raw, people) {
   if (!raw || !isId(raw.id) || !isDate(raw.date) || !CATEGORIES.includes(raw.category) || !isMoney(raw.amount) || !raw.amount || !isText(raw.note)) fail('花費資料不完整。');
   return {
@@ -368,17 +391,13 @@ function parseExpense(raw, people) {
     ...extras(raw, {
       paidBy: (id) => must(id, people.includes(id), '付錢的人不在同行名單裡。'),
       sharedBy: (ids) => must(ids, isSet(ids, (id) => people.includes(id)), '分帳的人不在同行名單裡。'),
-      shares: (list) => {
-        const fits = Array.isArray(list) && isSet(list.map((share) => share?.id), (id) => people.includes(id)) && list.every((share) => isMoney(share.amount) && share.amount > 0)
-          && list.reduce((sum, share) => sum + share.amount, 0) === raw.amount;
-        return must(list, fits, '分帳的金額加起來不對。').map(({ id, amount }) => ({ id, amount }));
-      },
+      shares: (list) => parseShares(list, raw.amount, people),
       method: optional((method) => METHODS.includes(method), '付款方式不對。'),
-      // The amount above stays in the trip's money; this is what was really handed over, at the rate of that moment.
+      // The amounts above stay in the trip's money; this is what was really handed over, at the rate of that moment.
       foreign: (foreign) => {
         const fits = foreign && Object.hasOwn(DECIMALS, String(foreign.currency)) && isMoney(foreign.amount) && foreign.amount > 0 && Number.isFinite(foreign.rate) && foreign.rate > 0;
         must(foreign, fits, '外幣資料不對。');
-        return { currency: foreign.currency, amount: foreign.amount, rate: foreign.rate };
+        return { currency: foreign.currency, amount: foreign.amount, rate: foreign.rate, ...(foreign.shares !== undefined && { shares: parseShares(foreign.shares, foreign.amount, people) }) };
       },
       photos: parsePhotos,
     }),

@@ -18,7 +18,8 @@ const BIN_SIZE = 500000; // characters; phones allow 2.5 to 5 million in all
 export const BIN_DAYS = 30;
 
 let read = { text: null, list: [] }; // The home page asks at every redraw.
-let unsaved = []; // What found no room is here for as long as the app stays open.
+let unsaved = []; // What found no room is here for as long as the app stays open,
+let pushedOut = []; // and so is what had to make way for a save.
 const checkedTrips = (trips) => core.parseState(JSON.stringify({ schemaVersion: 1, trips })).trips;
 // One damaged entry must not hide the others.
 const parseEntry = (entry) => { try { return [{ at: Number(entry.at) || 0, trip: checkedTrips([entry.trip])[0] }]; } catch { return []; } };
@@ -42,7 +43,8 @@ export function binTrip(trip, now = Date.now()) {
   const others = (list) => list.filter((entry) => entry.trip.id !== trip.id);
   const rest = others(stored());
   unsaved = others(unsaved);
-  const taken = new Set([...unsaved, ...rest].map((entry) => entry.at));
+  pushedOut = others(pushedOut);
+  const taken = new Set([...unsaved, ...rest, ...pushedOut].map((entry) => entry.at));
   let at = now;
   while (taken.has(at)) at += 1;
   let list = [{ at, trip }, ...rest].slice(0, IN_BIN);
@@ -52,17 +54,19 @@ export function binTrip(trip, now = Date.now()) {
   return false;
 }
 // Newest first. What is too old is only hidden here and removed by tidyUp, so a wrong clock costs nothing.
-export const binned = (now = Date.now()) => [...unsaved, ...stored()].filter(({ at }) => now - at < BIN_DAYS * DAY);
+export const binned = (now = Date.now()) => [...unsaved, ...stored(), ...pushedOut].filter(({ at }) => now - at < BIN_DAYS * DAY);
 // Takes a trip out and returns it.
 export function unbin(at) {
-  const entry = [...unsaved, ...stored()].find((other) => other.at === at);
+  const entry = [...unsaved, ...stored(), ...pushedOut].find((other) => other.at === at);
   const others = (list) => list.filter((other) => other !== entry);
   writeBin(others(stored()));
   unsaved = others(unsaved);
+  pushedOut = others(pushedOut);
   return entry?.trip ?? null;
 }
 export function emptyBin() {
   unsaved = [];
+  pushedOut = [];
   return writeBin([]);
 }
 
@@ -91,19 +95,29 @@ export function remember(text, reason = '') {
   if (reason || known === null) writeVersion({ at: stamp(), n: recall(SAVES), reason, text }, known);
 }
 
-// Saves the trips. Throws when there is no room or no permission; then what was stored before is still there. Trips come
-// first: when the storage is full, deleted ones make way, the oldest first.
+// Saves the trips. Throws when there is no room or no permission; then what was stored before is still there, the bin
+// included. Trips come first: when the storage is full, deleted ones make way, the oldest first. Returns how many did.
 export function store(text) {
+  const bin = stored();
+  const { text: before } = read;
+  let kept = bin;
   for (;;) {
     try { localStorage.setItem(TRIPS, text); break; } catch (error) {
-      const list = stored();
-      if (!list.length || !(writeBin(list.slice(0, -1)) || writeBin([]))) throw error;
+      const fewer = kept.slice(0, -1);
+      if (kept.length && writeBin(fewer)) { kept = fewer; continue; }
+      if (kept.length && writeBin([])) { kept = []; continue; }
+      // It was all for nothing, so the bin goes back. The room it had is still free.
+      if (kept !== bin) try { localStorage.setItem(BIN, before); } catch { pushedOut = [...bin.slice(kept.length), ...pushedOut]; }
+      throw error;
     }
   }
+  const out = bin.slice(kept.length);
+  pushedOut = [...out, ...pushedOut].slice(0, IN_BIN);
   note(SAVES, recall(SAVES) + 1);
-  const before = newest;
+  const last = newest;
   newest = { at: stamp(), text };
-  writeVersion({ ...newest, n: recall(SAVES), reason: '' }, before?.at);
+  writeVersion({ ...newest, n: recall(SAVES), reason: '' }, last?.at);
+  return out.length;
 }
 
 async function writeVersion({ at, n, reason, text }, replaced = null) {
