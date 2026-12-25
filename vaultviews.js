@@ -17,8 +17,8 @@ export function dataSection() {
   const row = (id, label, detail, run) => h('li', {}, h('button', { id, className: 'vault-row', onclick: run }, h('strong', {}, label), h('span', {}, detail), icon('next')));
   return h('section', { className: 'backup' },
     h('h2', {}, '備份'),
-    h('p', {}, `資料只存在這台裝置。清除瀏覽資料會一起刪掉，換手機前請先匯出。${exportedText()}`),
-    due ? h('div', { className: 'warning vault-due' }, icon('alert'), h('p', {}, due), h('button', { id: 'later', className: 'soft', onclick: () => { postponeBackup(); redraw(); } }, '過一週再說')) : null,
+    h('p', {}, `資料只存在這台裝置，清除瀏覽資料會一起刪掉。${exportedText()}`),
+    due ? h('div', { className: 'vault-due' }, icon('alert'), h('p', {}, due, ' ', h('button', { id: 'later', className: 'quiet', onclick: () => { postponeBackup(); redraw(); } }, '過一週再說'))) : null,
     h('div', { className: 'softs' },
       h('button', { id: 'export', className: 'soft', onclick: exportBackup }, '匯出備份'),
       h('button', { id: 'import', className: 'soft', onclick: importBackup }, '匯入備份')),
@@ -151,12 +151,12 @@ function openBin() {
       h('span', {}, h('strong', {}, entry.trip.name), h('small', {}, `${dateRange(entry.trip)}，${entry.trip.stops.length} 個景點`), h('small', {}, `${when(entry.at)} 刪除`)),
       h('button', { type: 'button', className: 'soft', 'aria-label': `復原「${entry.trip.name}」`, onclick: () => back(entry) }, '復原')))) : null,
     status,
-    list.length ? h('button', { type: 'button', className: 'quiet danger vault-empty', onclick: () => askToEmpty(list.length) }, '清空回收筒') : null,
+    list.length ? h('button', { type: 'button', className: 'quiet danger vault-empty', onclick: () => askToEmpty(list.length, binned().map(({ at }) => at)) }, '清空回收筒') : null,
   ]);
 }
-const askToEmpty = (count) => openForm({
+const askToEmpty = (count, seen) => openForm({
   title: '清空回收筒？', submit: '清空', body: [h('p', {}, `裡面的 ${count} 趟旅程會刪掉，不能再復原。`)],
-  save() { emptyBin(); redraw(); return null; },
+  save() { emptyBin(seen); redraw(); return null; },
 });
 
 function openVersions() {

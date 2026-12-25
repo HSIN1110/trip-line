@@ -196,7 +196,7 @@ export function editStop(trip, stop, { seek = false } = {}) {
     const places = await searchPlaces(query, { area: where, near: around, country: where ? '' : trip.place?.country ?? '' }).catch((error) => { problem = error.message; return null; });
     find.disabled = false;
     // Something else was picked or typed while waiting.
-    if (spot !== asked || query !== input.value.trim()) { if (spot === asked) status.textContent = '名稱改了，請再找一次。'; return; }
+    if (spot !== asked || query !== input.value.trim() || where !== area.value.trim()) { if (spot === asked) status.textContent = '名稱或城市改了，請再找一次。'; return; }
     if (!places) { status.textContent = `${/[一-鿿]/.test(problem) ? problem : '現在查不到位置。'}景點還是可以先儲存。`; return; }
     found = places;
     status.textContent = places.length ? '點一下，選這個位置：' : '找不到這個名稱。可以換個寫法、加上城市，或直接儲存。';
@@ -211,6 +211,13 @@ export function editStop(trip, stop, { seek = false } = {}) {
     if (message && spot === asked) status.textContent = message;
   });
   input.addEventListener('input', check);
+  area.addEventListener('input', () => {
+    if (!found.length) return;
+    found = [];
+    results.replaceChildren();
+    if (spot) small.draw({ spot }); else small.hide();
+    status.textContent = '城市改了，請再找一次。';
+  });
   status.textContent = spot ? '已有地圖位置。可以拖曳圖釘微調。' : '還沒有地圖位置。';
   clear.hidden = !spot;
 

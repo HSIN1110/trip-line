@@ -53,7 +53,7 @@ export function planView(trip, date, ideas) {
   if (!moving && !ideas) turnDays(list, (step) => { const next = days[days.indexOf(date) + step]; if (next) go(trip, next, 'plan'); });
   return h('main', { className: `plan look-${look}${moving ? ' moving' : ''}`, style: `--line:${ideas ? 'var(--muted)' : dayColor(trip, date)}` },
     dayStrip(trip, date, ideas),
-    controls(trip, date, ideas, stops, look),
+    lookTabs(date, ideas, look),
     wholeLine ? h('button', { className: 'whole', 'aria-label': '整趟路線', onclick: () => { wholeLine = false; redraw(); refocus('whole'); } }, routeMap(trip)) : null,
     list,
     h('div', { className: 'map-wrap' }, mapNode, mapNote, h('div', { className: 'map-tools' },
@@ -72,17 +72,9 @@ function dayStrip(trip, date, ideas) {
   }), h('button', { id: 'day-ideas', className: 'day ideas', 'aria-current': ideas ? 'date' : null, 'aria-label': `收藏，${kept} 個還沒排日期的景點`, onclick: () => go(trip, 'ideas', 'plan') }, icon('star'), h('span', {}, kept ? `收藏 ${kept}` : '收藏')));
 }
 
-function controls(trip, date, ideas, stops, look) {
-  const days = core.tripDays(trip);
-  const index = days.indexOf(date);
-  const done = stops.filter((s) => s.done).length;
-  const step = (by, label, name) => h('button', { id: `step${by}`, className: 'step', disabled: ideas || !days[index + by], 'aria-label': label, onclick: () => go(trip, days[index + by], 'plan') }, icon(name));
+function lookTabs(date, ideas, look) {
   const looks = !ideas && date === today() ? ['now', 'list', 'map'] : ['list', 'map'];
-  return h('div', { className: 'controls' },
-    step(-1, '前一天', 'back'), step(1, '後一天', 'next'),
-    ideas || !stops.length ? h('span', { className: 'progress' }) : h('span', { className: 'progress', role: 'img', 'aria-label': `${stops.length} 站到了 ${done} 站` },
-      h('i', { style: `--part:${done / stops.length}` }), `${Math.round((done / stops.length) * 100)}%`),
-    h('div', { className: 'looks', role: 'group', 'aria-label': '顯示方式' }, ...looks.map((name) => h('button', { id: `look-${name}`, 'aria-pressed': String(look === name), onclick: () => setLook(name) }, LOOKS[name]))));
+  return h('div', { className: 'looks', role: 'group', 'aria-label': '顯示方式' }, ...looks.map((name) => h('button', { id: `look-${name}`, 'aria-pressed': String(look === name), onclick: () => setLook(name) }, LOOKS[name])));
 }
 
 function dayList(trip, date, stops, moving) {
@@ -97,10 +89,10 @@ function dayList(trip, date, stops, moving) {
   return h('div', { className: 'list' },
     h('div', { className: 'tools' }, moving ? h('p', {}, '拖曳換順序，拖到上面的日期就換到那天。') : daySummary(trip, date, stops, plan),
       outOfOrder && !moving ? h('button', { id: 'sort', className: 'soft', onclick: () => arrange(byTime) }, '依時間排好') : null,
-      stops.length > 1 ? h('button', { id: 'arrange', className: 'soft', 'aria-pressed': String(moving), onclick: () => { reordering = moving ? null : trip.id; redraw(); } }, moving ? '完成' : '調整順序') : null,
-      moving ? null : h('button', { id: 'day-menu', className: 'soft dots', 'aria-label': '這一天的更多選項', 'aria-haspopup': 'dialog', onclick: () => dayMenu(trip, date, stops) }, icon('dots'))),
+      stops.length > 1 ? h('button', { id: 'arrange', className: moving ? 'soft' : 'plain', 'aria-pressed': String(moving), onclick: () => { reordering = moving ? null : trip.id; redraw(); } }, moving ? '完成' : '調整順序') : null,
+      moving ? null : h('button', { id: 'day-menu', className: 'plain dots', 'aria-label': '這一天的更多選項', 'aria-haspopup': 'dialog', onclick: () => dayMenu(trip, date, stops) }, icon('dots'))),
     moving ? null : weatherLine(trip, date),
-    troubled && !moving ? h('p', { className: 'warning' }, icon('alert'), `這天有 ${troubled} 站的時間要注意，看下面標出來的地方。`) : null,
+    troubled && !moving ? h('p', { className: 'troubled' }, icon('alert'), `${troubled} 站的時間要注意`) : null,
     shorter ? h('button', { id: 'shorter', className: 'tip', onclick: () => offerShorter(trip, stops, shorter) }, icon('shorter'), h('span', {}, `換個順序可以少走約 ${distanceText(shorter.from - shorter.to)}`), h('b', {}, '看看')) : null,
     h('ol', { className: 'stops' }, ...stops.map((stop, i) => stopRow({ trip, stops, i, entry: plan[i], alerts: alerts[i], moving, arrange }))),
     h('div', { className: 'add' },
@@ -119,13 +111,14 @@ function daySummary(trip, date, stops, plan) {
   const walked = ways.filter((way) => way.by === 'walk' && way.km).reduce((sum, way) => sum + way.km, 0);
   const rides = ways.filter((way) => way.by !== 'walk').reduce((sum, way) => sum + way.minutes, 0);
   const spent = trip.expenses.filter((e) => e.date === date).reduce((sum, e) => sum + e.amount, 0);
-  const part = (name, label, text) => h('span', {}, icon(name), h('span', { className: 'sr' }, label), text);
+  const done = stops.filter((s) => s.done).length;
+  const part = (...text) => h('span', {}, ...text);
   return h('p', { className: 'glance' },
-    part('list', '共', `${stops.length} 站`),
-    times.length ? part('clock', '時間', times.length > 1 ? `${clockText(Math.min(...times))}–${clockText(Math.max(...times))}` : clockText(times[0])) : null,
-    walked ? part('walk', '走路約', distanceText(walked)) : null,
-    rides ? part('transit', '搭車約', spanText(rides)) : null,
-    spent ? part('budget', '花了', core.formatAmount(spent, trip.currency)) : null);
+    part(done ? `到了 ${done}／${stops.length} 站` : `${stops.length} 站`),
+    times.length ? part(times.length > 1 ? `${clockText(Math.min(...times))}–${clockText(Math.max(...times))}` : clockText(times[0])) : null,
+    walked ? part(`走路約 ${distanceText(walked)}`) : null,
+    rides ? part(`搭車約 ${spanText(rides)}`) : null,
+    spent ? part(`花了 ${core.formatAmount(spent, trip.currency)}`) : null);
 }
 
 function stopRow({ trip, stops, i, entry, alerts, moving, arrange }) {

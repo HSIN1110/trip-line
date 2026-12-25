@@ -1,11 +1,12 @@
 // The list of trips, how to put the app on the phone, and what goes over the network.
 import * as core from './core.js';
 import { exampleTrip } from './example.js';
-import { coverLook } from './look.js';
+import { coverLook, drawn } from './look.js';
 import { footprintCard } from './memories.js';
 import { routeMap } from './plan.js';
 import { editTrip, pasteLink } from './share.js';
 import { commit, go, newId, redraw, route, state } from './state.js';
+import { COVERS } from './themes.js';
 import { clock, dateRange, h, icon, installed, onIPhone, onPhone, openingDay, outside, phaseText, toast, today } from './ui.js';
 import { dataSection } from './vaultviews.js';
 
@@ -16,7 +17,7 @@ export function homeView() {
   const [next, ...others] = core.orderTrips(state.trips, today());
   const open = (trip) => () => go(trip, openingDay(trip), 'plan');
   return [
-    h('header', { className: 'bar brand' }, icon('交通'), h('div', { className: 'title' }, h('h1', { tabIndex: -1 }, '行程線'), h('small', { 'aria-hidden': 'true' }, 'TRIP LINE')),
+    h('header', { className: 'bar brand' }, icon('交通'), h('div', { className: 'title' }, h('h1', { tabIndex: -1 }, '行程線'), h('small', { 'aria-hidden': 'true' }, 'Trip Line')),
       next ? h('button', { id: 'add-trip', className: 'signal', onclick: () => editTrip() }, icon('plus'), '新增旅程') : null),
     h('main', { className: 'home' },
       next ? tripHero(next, open(next)) : welcome(),
@@ -28,8 +29,7 @@ export function homeView() {
         h('div', { className: 'softs' }, h('button', { id: 'paste', className: 'soft', onclick: pasteLink }, '貼上朋友的連結'))) : null,
       dataSection(),
       footprintCard(),
-      h('section', { className: 'about' },
-        h('h2', {}, '隱私與連線服務'),
+      h('details', { className: 'about' }, h('summary', {}, '隱私與連線服務'),
         h('p', {}, '沒有帳號，也不收集資料。只有下面這些功能會連網，而且只送出查詢需要的內容：'),
         h('ul', {},
           h('li', {}, '地圖和找位置：', outside('https://www.openstreetmap.org/copyright', {}, 'OpenStreetMap'), '、', outside('https://www.wikidata.org/wiki/Wikidata:Main_Page', {}, 'Wikidata')),
@@ -61,7 +61,7 @@ function tripRow(trip, open) {
     h('span', { className: 'phase' }, phaseText(trip)));
 }
 
-const welcome = () => h('div', { className: 'hero drawn', style: '--cover:url(covers/coast.svg)' },
+const welcome = () => h('div', { className: 'hero drawn', style: drawn(COVERS[0]) },
   h('strong', {}, '下一站，去哪裡？'),
   h('p', {}, '把每天的景點排成一條線。沒有網路也能看，不用註冊。'),
   h('div', { className: 'actions' },
@@ -89,11 +89,11 @@ function installSection() {
     const url = new URL(location.href);
     url.searchParams.set('openExternalBrowser', '1');
     return section('請改用瀏覽器打開', h('p', {}, '你現在是在聊天或社群 app 裡面看，這裡存的旅程，之後用瀏覽器打開會看不到。'),
-      /\bLine\//.test(agent) ? h('a', { className: 'primary', href: url.href }, '用瀏覽器打開') : h('p', {}, '按右上角的選單，選「用瀏覽器開啟」。'));
+      /\bLine\//.test(agent) ? h('a', { className: 'soft', href: url.href }, '用瀏覽器打開') : h('p', {}, '按右上角的選單，選「用瀏覽器開啟」。'));
   }
   if (installer) {
     return section('放到手機主畫面', h('p', {}, '以後點圖示就能開，沒有網路也能用。'),
-      h('button', { className: 'primary', onclick: async () => { const prompt = installer; installer = null; await prompt.prompt(); redraw(); } }, '安裝'));
+      h('button', { className: 'soft', onclick: async () => { const prompt = installer; installer = null; await prompt.prompt(); redraw(); } }, '安裝'));
   }
   if (onIPhone()) {
     return section('先加到主畫面，再開始排', h('ol', {}, h('li', {}, '按 Safari 的「分享」按鈕'), h('li', {}, '選「加入主畫面」'), h('li', {}, '之後都從主畫面的圖示打開')),

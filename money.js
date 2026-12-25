@@ -38,9 +38,8 @@ export function budgetView(trip, date) {
     h('p', {}, planned ? (remaining < 0 ? '已超支' : '還可以花') : '已花'),
     h('p', { className: planned && remaining < 0 ? 'remaining over' : 'remaining' }, money(main)),
     about(main, trip) ? h('p', { className: 'converted' }, about(main, trip)) : null,
-    planned ? gauge(spent / trip.budget, { title: '預算用了多少', detail: `預算 ${money(trip.budget)}，已花 ${money(spent)}` }) : h('p', {}, '還沒設預算。想設的話，按「更多」，再選「編輯旅程」。'),
-    planned && spent >= trip.budget * NEARLY ? h('p', { className: 'warning' }, icon('alert'), remaining < 0 ? `超支了 ${money(-remaining)}。` : `預算快用完了，只剩 ${money(remaining)}。`) : null,
-    daily?.days > 1 ? h('p', { className: 'daily' }, `平均分給剩下 ${daily.days} 天，每天 ${money(daily.amount)}`) : null,
+    planned ? gauge(spent / trip.budget, { title: '預算用了多少', detail: `已花 ${money(spent)}，預算 ${money(trip.budget)}` }) : h('p', {}, '還沒設預算。想設的話，按「更多」，再選「編輯旅程」。'),
+    daily?.days > 1 ? h('p', { className: 'daily' }, `還有 ${daily.days} 天，平均每天可以花 ${money(daily.amount)}`) : null,
     h('div', { className: 'softs' },
       h('button', { id: 'add-expense', className: 'primary', onclick: () => editExpense(trip, { date: when }) }, icon('plus'), '新增花費'),
       trip.expenses.length ? h('button', { id: 'report', className: 'soft', onclick: () => exportReport(trip) }, '匯出報表') : null),
@@ -258,7 +257,8 @@ export function editExpense(trip, expense) {
       };
       if (data.method) keepMethod(data.method);
       // A rate set by hand is remembered for the rest of the trip.
-      const own = foreign && Math.abs(rated / (rateFor(trip, code) ?? 0) - 1) > .0001 ? { rates: { ...trip.rates, [code]: rated } } : {};
+      const set = isNew || code !== shown.currency || rated !== expense.foreign?.rate;
+      const own = foreign && set && Math.abs(rated / (rateFor(trip, code) ?? 0) - 1) > .0001 ? { rates: { ...trip.rates, [code]: rated } } : {};
       const before = core.budgetSummary(trip).spent;
       const saved = { ...trip, ...own, expenses: isNew ? [...trip.expenses, next] : trip.expenses.map((e) => (e.id === next.id ? next : e)) };
       const error = commitTrip(saved);

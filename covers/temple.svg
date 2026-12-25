@@ -6,7 +6,7 @@
 <g id="house"><path fill="#fdeedb" d="M4 24h102v38H4z"/><path stroke="#8d5b52" stroke-width="20" stroke-dasharray="3 3" d="M12 44h32m22 0h32"/><path fill="#d9694c" d="M47 30h16v15H47z"/><path fill="#5d4a70" d="M-8 26Q12 20 18 0h74q6 20 26 26z"/><path stroke="#7d6890" stroke-width="3" d="M15 1h80M8 17h94"/></g>
 </defs>
 <path fill="url(#sky)" d="M0 0h880v320H0z"/>
-<circle fill="#ff9d87" cx="684" cy="136" r="68"/>
+<circle fill="#ff9d87" cx="700" cy="150" r="50"/>
 <path fill="#f3cbd1" d="M0 304q90-36 170-22 70-46 160-20 90-70 190-24 80-60 180-10 90-24 180 30v162H0z"/>
 <path fill="#e3a9bb" d="M30 420q190-108 390-114 60-50 140-20 90-40 170 6 80-20 150 16v112H210z"/>
 <g color="#f0a0b3"><use href="#bloom" x="486" y="300"/><use href="#bloom" x="730" y="290"/><use href="#bloom" transform="translate(810 284) scale(1.2)"/></g>
@@ -19,5 +19,4 @@
 <path fill="#3c2d4d" d="M880 380q-110 2-190 40h190zM0 396q70-6 120 24H0zM880 32q-66 8-100 46l-44 12 48-2q44-26 96-26z"/>
 <g color="#ee8ba3"><use href="#bloom" transform="translate(838 372) scale(.9)"/><use href="#bloom" transform="translate(24 392) scale(.9)"/><use href="#bloom" transform="translate(772 86) scale(.5)"/><use href="#bloom" transform="translate(852 46) scale(.7)"/></g>
 <g color="#f8bfca"><use href="#bloom" transform="translate(770 394) scale(.7)"/><use href="#bloom" transform="translate(872 400) scale(.8)"/><use href="#bloom" transform="translate(84 410) scale(.6)"/><use href="#bloom" transform="translate(812 70) scale(.46)"/><use href="#bloom" transform="translate(744 100) scale(.3)"/></g>
-<path stroke="#ee8ba3" stroke-width="6" stroke-linecap="round" d="M700 214l3 2M520 96l3-2M456 170l3 2M396 118l3-2M744 172l3 1M480 232l3-2M340 214l3 2M660 60l3 2"/>
 </svg>

@@ -49,19 +49,17 @@
 .charts-note { color: var(--muted); font-size: 13px; }
 
 /* How much of the budget is gone */
-.charts-gauge { --charts-line: var(--action); margin: 14px 0 10px; }
+.charts-gauge { --charts-line: var(--action); margin: 12px 0 0; }
 .charts-near { --charts-line: var(--signal); }
 .charts-over { --charts-line: var(--danger); }
-.charts-gauge figcaption { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; font-weight: 400; }
-.charts-gauge span { margin-left: auto; color: var(--charts-line); font-weight: 700; }
-.charts-gauge b { font: 700 22px/1.4 var(--figure); }
-.charts-gauge svg { width: calc(100% - 21px); margin: 4px 13px 0 8px; }
-.charts-ahead { stroke: var(--field); stroke-width: 3; }
-.charts-used, .charts-beyond { stroke: var(--charts-line); stroke-width: 8; }
-.charts-used { stroke-linecap: round; }
+.charts-gauge figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 8px; color: var(--muted); font-size: 14px; font-weight: 400; }
+.charts-gauge b { color: var(--charts-line); }
+.charts-gauge svg { width: 100%; margin: 2px 0 6px; }
+.charts-ahead, .charts-used, .charts-beyond { stroke-width: 6; }
+.charts-ahead { stroke: var(--rule); }
+.charts-used, .charts-beyond { stroke: var(--charts-line); }
 .charts-beyond { stroke-dasharray: 5 4; }
-.charts-end { fill: var(--paper); stroke: var(--ink); stroke-width: 3.5; }
-.charts-here { fill: var(--charts-line); stroke: var(--paper); stroke-width: 2.5; paint-order: stroke; }
+.charts-end { stroke: var(--ink); stroke-width: 2.5; }
 .charts-gauge p { color: var(--muted); font-size: 14px; overflow-wrap: anywhere; }
 
 /* A page enlarged to 200% */

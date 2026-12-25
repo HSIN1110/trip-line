@@ -46,7 +46,8 @@ export function stopAlerts({ stop, way, arrive, spare, staying }) {
   const day = weekday(openingDate(stop, arrive));
   if (stop.shut?.includes('日一二三四五六'.indexOf(day))) alerts.push(`星期${day}公休`);
   if (arrive !== null && (stop.open || stop.close)) {
-    const [open, close] = [toMinutes(stop.open ?? '00:00'), toMinutes(stop.close ?? '23:59')];
+    // Without a closing time nobody knows when they close.
+    const [open, close] = [toMinutes(stop.open ?? '00:00'), stop.close ? toMinutes(stop.close) : 1440];
     const now = arrive % 1440;
     // Bars and night markets close after midnight.
     const inside = open <= close ? now >= open && now < close : now >= open || now < close;

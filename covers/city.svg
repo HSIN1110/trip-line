@@ -6,7 +6,7 @@
 <g id="car"><path fill="#241f49" d="M6 32h138v11H6z"/><rect width="150" height="37" rx="5" fill="#fff3e2"/><path fill="#2b8c8a" d="M0 22h150v9H0z"/><path stroke="#3a2f62" stroke-width="12" stroke-dasharray="13 4 13 4 13 9" d="M9 13h132"/><path stroke="#d9b9ae" stroke-width="2" d="M56 5v32m45-32v32"/><path stroke="#17143a" stroke-width="6" stroke-dasharray="18 78" d="M16 43h120"/></g>
 </defs>
 <path fill="url(#sky)" d="M0 0h880v420H0z"/>
-<circle fill="#ffc09c" cx="566" cy="182" r="112" opacity=".7"/><circle fill="#ff704e" cx="566" cy="182" r="78"/>
+<circle fill="#ff704e" cx="548" cy="196" r="62"/>
 <path fill="#f4ab92" d="M0 420V286h36v-18h30v26h46v-38h20v30h40v-16h34v-26h16v40h50v-24h34v-34h22v52h552v142z"/>
 <path fill="#b9728b" d="M392 420V296h34v-26h36v38h30v-46h42v22h34v-26h40v10h32V140h12v-14h34v14h12v122h24V92h10l12-14h8l12 14h10v160h30V156h46v44h30v220zM746 80V28h4v52z"/>
 <path stroke="#ffd2a0" stroke-width="5" stroke-dasharray="5 7" d="M650 158h36m-36 14h36m-36 28h36m-36 14h36M730 110h36m-36 16h36m-36 32h36m-36 16h36m-36 16h36M812 172h32m-32 16h32m-32 16h32"/>

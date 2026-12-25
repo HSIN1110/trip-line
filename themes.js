@@ -1,15 +1,16 @@
 // The drawings a trip can have on its cover, which one suits it, and the colours a trip can bring.
 
 // `sky` is the flat colour the words stand on: every drawing starts with exactly this colour at its top and left edge.
-// `ink` says whether words on it are dark or light.
+// `ink` says whether words on it are dark or light. `dusk` is the sky of the same drawing in the evening, for a phone in
+// dark mode; tools/dusk.mjs makes those files. The night train has only the one.
 export const COVERS = [
-  { key: 'coast', name: '海岸', file: 'covers/coast.svg', sky: '#ffefd0', ink: 'dark' },
-  { key: 'mountain', name: '高山', file: 'covers/mountain.svg', sky: '#dcf0ea', ink: 'dark' },
-  { key: 'field', name: '稻田', file: 'covers/field.svg', sky: '#e5f3dc', ink: 'dark' },
-  { key: 'island', name: '海島', file: 'covers/island.svg', sky: '#cdf3ef', ink: 'dark' },
-  { key: 'temple', name: '古都', file: 'covers/temple.svg', sky: '#fde6e3', ink: 'dark' },
-  { key: 'city', name: '城市', file: 'covers/city.svg', sky: '#ffe4d2', ink: 'dark' },
-  { key: 'snow', name: '雪國', file: 'covers/snow.svg', sky: '#dfedf6', ink: 'dark' },
+  { key: 'coast', name: '海岸', file: 'covers/coast.svg', sky: '#ffefd0', dusk: '#1d4448', ink: 'dark' },
+  { key: 'mountain', name: '高山', file: 'covers/mountain.svg', sky: '#dcf0ea', dusk: '#1f414a', ink: 'dark' },
+  { key: 'field', name: '稻田', file: 'covers/field.svg', sky: '#e5f3dc', dusk: '#22433a', ink: 'dark' },
+  { key: 'island', name: '海島', file: 'covers/island.svg', sky: '#cdf3ef', dusk: '#17434f', ink: 'dark' },
+  { key: 'temple', name: '古都', file: 'covers/temple.svg', sky: '#fde6e3', dusk: '#3a2a4a', ink: 'dark' },
+  { key: 'city', name: '城市', file: 'covers/city.svg', sky: '#ffe4d2', dusk: '#2b2a4d', ink: 'dark' },
+  { key: 'snow', name: '雪國', file: 'covers/snow.svg', sky: '#dfedf6', dusk: '#22395a', ink: 'dark' },
   { key: 'night', name: '夜車', file: 'covers/night.svg', sky: '#17224c', ink: 'light' },
 ];
 

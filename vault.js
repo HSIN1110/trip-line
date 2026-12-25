@@ -64,10 +64,12 @@ export function unbin(at) {
   pushedOut = others(pushedOut);
   return entry?.trip ?? null;
 }
-export function emptyBin() {
-  unsaved = [];
-  pushedOut = [];
-  return writeBin([]);
+// Takes out what `seen` lists by its time, or everything: another tab may have put something in meanwhile.
+export function emptyBin(seen = null) {
+  const others = (list) => (seen ? list.filter((entry) => !seen.includes(entry.at)) : []);
+  unsaved = others(unsaved);
+  pushedOut = others(pushedOut);
+  return writeBin(others(stored()));
 }
 
 // ---- Old versions, in the roomier storage. The newest state goes there with every save too: a browser that is killed can

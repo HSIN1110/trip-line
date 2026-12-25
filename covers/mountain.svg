@@ -8,7 +8,6 @@
 <g id="car"><path fill="#1c3b3d" d="M4 20h56v6H4z"/><path fill="#dd5333" d="M0 2h64v18q0 3-3 3H3q-3 0-3-3z"/><path fill="#fff4d7" d="M0 5h64v10H0z"/><path stroke="#2a5057" stroke-width="7" stroke-dasharray="9 3.4" d="M5 10h54"/><path fill="#94321f" d="M-2 3q2-5 8-5h52q6 0 8 5z"/><path stroke="#112b2d" stroke-width="7" stroke-linecap="round" stroke-dasharray="0 10" d="M11 26h11m20 0h11"/></g>
 </defs>
 <path fill="url(#sky)" d="M0 0h880v300H0z"/>
-<circle fill="#ffc45e" cx="682" cy="118" r="60"/>
 <path fill="#b9d8d6" d="M0 262l70-22 90-44 74 40 96-8 110 24h260l74-56 56 28 50 12v70H0z"/>
 <path fill="#6d93a6" d="M260 330l92-94 44-30 34-48 30-18 48-56 26-14 24-26 24 34 28 18 26 44 28 18 38 48 58 34 80 22 40 8v60z"/>
 <path fill="#a9c8cb" d="M558 44l24 34 28 18 26 44 28 18 38 48 58 34 80 22 40 8v60H610l-28-90 18-44-28-46-8-32 8-26zM460 140l-14 40 22 34-18 40 12 76h70l-30-64 12-40-30-34 14-30z"/>

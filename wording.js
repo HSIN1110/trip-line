@@ -5,15 +5,21 @@ import { linkify } from './formats.js';
 
 const DATE = /\d{4}[-/.]\d{1,2}[-/.]\d{1,2}/g;
 const LONG_NUMBER = /\d(?:[ ()-]?\d){7,}/;
-const CODE = /(?:編號|代號|代碼|序號|密碼|確認碼|驗證碼|訂單|護照|身分證|帳號|卡號|房號|booking|reference|confirmation|passw|passcode|PNR)[^\n]*[A-Za-z0-9]{3,}/i;
+// Also one written with a space or two around its dashes: 02 - 2345 - 6789.
+const PHONE = /(?:\+|\b0)\d(?:[ ().–-]{0,3}\d){6,}/;
+const LABEL = '(?:編號|代號|代碼|序號|密碼|確認碼|驗證碼|門碼|鎖碼|暗號|訂單|護照|身分證|帳號|卡號|房號|booking|reference|confirmation|passw|passcode|PNR|\\bPIN\\b|\\bcode\\b)';
+// A label with any number behind it, however short: 密碼：12-34.
+const CODE = new RegExp(`${LABEL}[^\\n]*(?:\\d|[A-Za-z0-9]{3,})`, 'i');
+// 訂房代碼： at the end of a line, and the code on the next one.
+const CODE_BELOW = new RegExp(`[^\\n，。；！？]*${LABEL}[^\\S\\n]*[：:=＝是為]?[^\\S\\n]*\\n\\s*[^\\n]*[A-Za-z0-9Ａ-Ｚａ-ｚ０-９][^\\n]*`, 'gi');
 const isPrivate = (words) => {
   const plain = words.normalize('NFKC').replace(DATE, '');
-  return LONG_NUMBER.test(plain) || CODE.test(plain) || /\S@\S/.test(plain) || linkify(plain).some((part) => part.href);
+  return LONG_NUMBER.test(plain) || PHONE.test(plain) || CODE.test(plain) || /\S@\S/.test(plain) || linkify(plain).some((part) => part.href);
 };
 
 // A note without the parts that hold a phone number, an address on the web, or a code. What is left still reads well.
 export function publicNote(note) {
-  const parts = note.replace(/\r\n?/g, '\n').match(/[^，。；！？\n]+?(?:[，。；！？\n]+|[,;.!?] +|$)/g) ?? [];
+  const parts = note.replace(/\r\n?/g, '\n').replace(CODE_BELOW, '').match(/[^，。；！？\n]+?(?:[，。；！？\n]+|[,;.!?] +|$)/g) ?? [];
   return parts.filter((part) => !isPrivate(part)).join('').replace(/\s*\n\s*/g, '\n').trim().replace(/[，；,;]$/, '');
 }
 

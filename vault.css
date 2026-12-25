@@ -1,7 +1,8 @@
 /* Backups, the bin and old versions */
-.vault-due { flex-wrap: wrap; margin-top: 12px; }
-.vault-due p { flex: 1 1 12em; }
-.vault-due .soft { background: var(--paper); }
+.vault-due { display: flex; gap: 8px; margin-top: 10px; color: var(--on-note); font-size: 14px; }
+.vault-due p { flex: 1; font-weight: 600; }
+.vault-due .icon { width: 20px; height: 20px; }
+.vault-due .quiet { margin: -12px 0 -12px -4px; padding: 0 8px; }
 .vault-rows { margin-top: 14px; border-top: 1px solid var(--rule); }
 .vault-row { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 50px; padding: 0 4px; border-bottom: 1px solid var(--rule); border-radius: 0; text-align: left; }
 .vault-rows li:last-child .vault-row { border-bottom: 0; }

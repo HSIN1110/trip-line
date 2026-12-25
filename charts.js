@@ -142,20 +142,17 @@ export function bars(days, { title, format, limit = 0 }) {
     h('div', { className: 'sr' }, h('table', {}, h('caption', {}, title), ...days.map((day) => h('tr', {}, h('th', { scope: 'row' }, `${day.label}${day.today ? '（今天）' : ''}`), h('td', {}, format(day.value)))))));
 }
 
-// The way to the station where the budget ends. Past it the line goes on in pieces, and the words say so.
+// A bar as long as the budget. Past the end of the budget, marked across it, the bar goes on in pieces.
 export function gauge(used, { title, detail }) {
   const over = used > 1;
   const near = used >= .8;
-  // The dot and the station never cover each other, unless the budget is gone to the last dollar.
   const end = over ? Math.max(7, Math.min(93, 100 / used)) : 100;
-  const at = used >= 1 ? 100 : Math.min(93, used * 100);
-  const line = (name, from, to) => svg('line', { class: name, x1: `${from}%`, x2: `${to}%`, y1: 11, y2: 11 });
+  const line = (name, from, to) => svg('line', { class: name, x1: `${from}%`, x2: `${to}%`, y1: 7, y2: 7 });
   const state = over ? '超支' : used === 1 ? '剛好用完' : near ? '快用完了' : '';
   return h('figure', { className: `charts charts-gauge${over ? ' charts-over' : near ? ' charts-near' : ''}` },
-    h('figcaption', {}, title, h('span', {}, state), h('b', {}, percent(used))),
-    svg('svg', { height: 40, 'aria-hidden': 'true' },
-      over ? line('charts-beyond', end, 100) : line('charts-ahead', 0, 100), line('charts-used', 0, Math.min(at, end)),
-      svg('circle', { class: 'charts-end', cx: `${end}%`, cy: 11, r: 7.5 }), svg('circle', { class: 'charts-here', cx: `${at}%`, cy: 11, r: used === 1 ? 5 : 7 }),
-      svg('text', { x: `${end}%`, y: 36, 'text-anchor': 'middle' }, '預算')),
+    h('figcaption', {}, h('span', { className: 'sr' }, title), `已用 ${percent(used)}`, h('b', {}, state)),
+    svg('svg', { height: 14, 'aria-hidden': 'true' },
+      over ? line('charts-beyond', end, 100) : line('charts-ahead', 0, 100), line('charts-used', 0, Math.min(used * 100, end)),
+      over ? svg('line', { class: 'charts-end', x1: `${end}%`, x2: `${end}%`, y1: 0, y2: 14 }) : ''),
     h('p', {}, detail));
 }

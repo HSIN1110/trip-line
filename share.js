@@ -5,7 +5,7 @@ import { COUNTRIES } from './countries.js';
 import { decodeTrip, encodeTrip, tripCalendar, tripText } from './formats.js';
 import { showRecap } from './memories.js';
 import { photoField, photoReady } from './pictures.js';
-import { coverFor, printLook } from './look.js';
+import { coverFor, drawn, printLook } from './look.js';
 import { findDestination } from './places.js';
 import { routeMap } from './plan.js';
 import { MOVES } from './routes.js';
@@ -106,14 +106,14 @@ export function editTrip(trip) {
     return '';
   });
   const photo = photoField(trip?.photo ? [trip.photo] : [], '用自己的照片當封面', 1);
-  const covers = h('fieldset', { className: 'chips covers' }, h('legend', {}, '封面插畫'), ...[['', '自動'], ...COVERS.map((cover) => [cover.key, cover.name, cover.file])].map(([key, name, file]) => h('label', {},
-    h('input', { type: 'radio', name: 'cover', value: key, checked: key === (trip?.cover ?? '') }), h('span', { style: file ? `background-image:url(${file})` : '' }, h('b', {}, name)))));
+  const covers = h('fieldset', { className: 'chips covers' }, h('legend', {}, '封面插畫'), ...[['', '自動'], ...COVERS.map((cover) => [cover.key, cover.name, drawn(cover)])].map(([key, name, style]) => h('label', {},
+    h('input', { type: 'radio', name: 'cover', value: key, checked: key === (trip?.cover ?? '') }), h('span', { style: style ?? '' }, h('b', {}, name)))));
   // What "automatic" comes to depends on what the form says by now.
   const showAuto = ({ target }) => {
     if (!target.open) return;
     const { name, startDate } = Object.fromEntries(new FormData(target.closest('form')));
     const cover = coverFor({ id, name, startDate, stops: trip?.stops ?? [], ...(goal.place() && { place: goal.place() }) });
-    covers.querySelector('span').style.backgroundImage = `url(${cover.file})`;
+    covers.querySelector('span').style.cssText = drawn(cover);
   };
   const themes = h('fieldset', { className: 'chips themes' }, h('legend', {}, '顏色'), ...THEMES.map(({ key, name, light }) => h('label', {},
     h('input', { type: 'radio', name: 'theme', value: key, checked: key === (trip?.theme ?? THEMES[0].key) }), h('span', {}, light ? h('i', { style: `background:linear-gradient(${light['--coach']} 55%, ${light['--cream']} 0)` }) : null, name))));
@@ -134,11 +134,13 @@ export function editTrip(trip) {
       const problem = goal.problem();
       if (problem) return problem;
       const dated = trip ? core.withDates(trip, data.startDate, data.endDate) : { id, startDate: data.startDate, endDate: data.endDate, stops: [], expenses: [] };
-      const { place: _, cover, theme, by, photo: __, ...rest } = dated;
+      const { place: _, cover, theme, by, photo: __, rates, ...rest } = dated;
       const [own] = photo.ids();
       const next = {
         ...rest, name: data.name.trim(), currency: data.currency, budget, ...(goal.place() && { place: goal.place() }),
         ...(data.cover && { cover: data.cover }), ...(data.theme && data.theme !== THEMES[0].key && { theme: data.theme }), ...(data.by && { by: data.by }), ...(own && { photo: own }),
+        // Rates set by hand say what other money is worth in the money of the trip, so they go when that changes.
+        ...(rates && data.currency === trip.currency && { rates }),
       };
       const wrong = core.tripProblem(next);
       if (wrong) return wrong;

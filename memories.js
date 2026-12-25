@@ -86,10 +86,10 @@ export function footprintCard() {
   const names = countries.map((code) => COUNTRIES[code]?.name).filter(Boolean);
   return h('section', { className: 'prints' }, h('h2', {}, '旅遊足跡'),
     h('p', {}, `去過 ${places.length} 個地方${names.length ? `，在${names.join('、')}` : ''}。`),
-    h('div', { className: 'softs' }, h('button', { id: 'prints', className: 'soft', onclick: () => {
+    h('button', { id: 'prints', className: 'soft', onclick: () => {
       const map = dotsMap(places);
       openSheet('旅遊足跡', [h('p', {}, '按過「到了」的景點，和已經結束的旅程，都會出現在這裡。'), map.node]);
       map.draw();
       $dialog.addEventListener('close', map.remove, { once: true });
-    } }, icon('map'), '打開足跡地圖')));
+    } }, icon('map'), '打開足跡地圖'));
 }
