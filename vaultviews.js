@@ -3,7 +3,7 @@ import { hideToast, $dialog, dateRange, dayLabel, h, icon, menu, openForm, openS
 import { keepPhotos, photosHere, photosIn } from './photos.js';
 import { saveFile } from './send.js';
 import { commit, commitUndoable, damagedData, go, latest, redraw, state } from './state.js';
-import { BIN_DAYS, backupDue, binTrip, binned, comparePlans, dayOf, emptyBin, findNewer, lastExport, makeBackup, mergeTrips, noteExport, postponeBackup, readBackup, unbin, versionText, versions } from './vault.js';
+import { BIN_DAYS, backupDue, binTrip, binned, comparePlans, dayOf, emptyBin, findNewer, lastExport, makeBackup, mergeTrips, noteExport, openBackup, postponeBackup, readBackup, unbin, versionText, versions } from './vault.js';
 
 const when = (at) => `${dayLabel(dayOf(at))}${new Date(at).toTimeString().slice(0, 5)}`;
 // A trip can be back by an undo and still be in the bin.
@@ -33,28 +33,43 @@ function exportedText() {
   return at ? `上次匯出是 ${new Date(at).toLocaleDateString('zh-TW')}${changes ? `，之後改過 ${changes} 次` : ''}。` : '這台裝置還沒有匯出過。';
 }
 
-async function hand({ name, text, saves }) {
-  if (!await saveFile(name, 'application/json', text)) return;
-  noteExport(saves);
+// How the reading back went. `made` is what makeBackup resolves to.
+const checked = ({ missing, good, bad }, trips) => [`檢查過了，可以還原：${trips} 趟旅程${good ? `、${good} 張照片` : ''}。`,
+  missing ? `有 ${missing} 張照片不在這台裝置上，沒有放進去。` : '', bad ? `有 ${bad} 張照片檢查沒過，還原不了。` : ''].join('');
+
+async function hand(made, trips) {
+  if (made.fault) { warn(made); return; }
+  if (!await saveFile(made.name, 'application/json', made.text, checked(made, trips))) return;
+  noteExport(made.saves);
   if ($dialog.open) $dialog.close();
   redraw();
 }
+// Such a file does not count as a backup, but it may still be better than none.
+const warn = ({ name, text, fault }) => openSheet('這份備份可能還原不了', [
+  h('p', {}, `檔案做好後會讀回來檢查，這次沒有通過：${fault}`),
+  h('p', { className: 'hint' }, '旅程都還在這台裝置，沒有變動。請先清出一些手機空間，再做一次。'),
+  h('div', { className: 'actions' }, h('button', { type: 'button', className: 'primary', onclick: exportBackup }, '再做一次'),
+    h('button', { type: 'button', className: 'outline', onclick: () => saveFile(name, 'application/json', text) }, '還是存下來')),
+], '取消');
 async function exportBackup() {
   const now = latest();
+  if (!now.trips.length) { toast('還沒有旅程，沒有東西要備份。'); return; }
   const count = photosIn(now.trips).length;
-  if (!count) { hand(await makeBackup(now)); return; }
+  if (!count) { hand(await makeBackup(now), now.trips.length); return; }
   // Phones only open the share menu straight from a tap, so the file is made first and a second tap hands it over.
   let ready;
   const status = h('p', { className: 'hint', role: 'status' });
-  const all = h('button', { type: 'button', className: 'primary', disabled: true, onclick: () => hand(ready) }, `正在放進照片 0／${count}`);
+  const all = h('button', { type: 'button', className: 'primary', disabled: true, onclick: () => hand(ready, now.trips.length) }, `正在放進照片 0／${count}`);
   openSheet('匯出備份', [
     h('p', {}, '照片會讓檔案變大。只匯出行程的話，檔案很小，但換手機後看不到照片。'), status,
-    h('div', { className: 'actions' }, all, h('button', { type: 'button', className: 'outline', onclick: async () => hand(await makeBackup(latest(), { photos: false })) }, '只匯出行程')),
+    h('div', { className: 'actions' }, all, h('button', { type: 'button', className: 'outline', onclick: async () => { const own = latest(); hand(await makeBackup(own, { photos: false }), own.trips.length); } }, '只匯出行程')),
   ], '取消');
-  ready = await makeBackup(now, { progress: (done) => { all.textContent = `正在放進照片 ${done}／${count}`; } });
-  if (ready.missing) status.textContent = `有 ${ready.missing} 張照片不在這台裝置上，沒有放進去。`;
+  ready = await makeBackup(now, { progress: (done, checking) => { all.textContent = `${checking ? '正在檢查' : '正在放進照片'} ${done}／${count}`; } });
+  if (!$dialog.open || !all.isConnected) return;
+  if (ready.fault) { warn(ready); return; }
+  status.textContent = checked(ready, now.trips.length);
   all.textContent = `連照片一起匯出（${size(ready.text.size ?? 0)}）`;
-  all.disabled = ready.missing === count;
+  all.disabled = !ready.good;
 }
 const size = (bytes) => (bytes < 1e6 ? '不到 1 MB' : `約 ${Math.round(bytes / 1e6)} MB`);
 
@@ -67,7 +82,7 @@ async function readFile(file) {
   let found;
   toast('正在讀取備份。', null, 0);
   try {
-    found = readBackup(await file.text().catch(() => { throw new Error('這個檔案讀不出來。'); }));
+    found = await openBackup(file);
     if (!found.trips.length) throw new Error('這份備份裡沒有旅程。');
   } catch (error) {
     toast(`沒有匯入。${error.message}原本的資料沒有變動。`);
@@ -79,9 +94,11 @@ async function readFile(file) {
   const absent = known.filter((id) => !here.has(id));
   hideToast();
   const missing = photosIn(found.trips).length - found.photos.size;
+  const absentText = missing ? `有 ${missing} 張照片不在檔案裡。` : '';
   const open = () => chooseTrips({
     ...found, absent, title: '匯入備份', verb: '匯入', why: '匯入備份', ticked: ['new'],
-    intro: `檔案裡有 ${found.trips.length} 趟旅程，沒勾的不會動。${missing ? `有 ${missing} 張照片不在檔案裡。` : ''}`,
+    intro: `檔案裡有 ${found.trips.length} 趟旅程，沒勾的不會動。${absentText}`,
+    idle: `檔案讀得出來，裡面的旅程都和現在的一樣，不用匯入。${absentText}`,
     words: { new: '這台裝置上沒有', changed: '會取代現在的。差別：', same: '和現在的一樣' },
   });
   // Something else may have been opened during a long read, and its words must not get lost.
@@ -90,8 +107,8 @@ async function readFile(file) {
 }
 
 // Trips from a backup or an old version, each with what it is to the ones here. Nothing without a tick is touched.
-// `absent` are photos that only have to come back to the trips that are here.
-function chooseTrips({ title, intro, trips, photos, absent = [], verb, why, words, ticked }) {
+// `absent` are photos that only have to come back to the trips that are here. `idle` is said when there is nothing to do.
+function chooseTrips({ title, intro, idle = intro, trips, photos, absent = [], verb, why, words, ticked }) {
   const order = ['new', 'changed', 'twin', 'same'];
   const rows = comparePlans(state.trips, trips).sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status));
   const first = rows.some((row) => ticked[0] === row.status) ? ticked[0] : ticked[1];
@@ -133,7 +150,8 @@ function chooseTrips({ title, intro, trips, photos, absent = [], verb, why, word
   };
   list.addEventListener('change', count);
   count();
-  openSheet(title, [h('p', {}, intro), list, status, rows.every((row) => row.status === 'same') && !mending ? null : h('div', { className: 'actions' }, button)], '取消');
+  const nothing = rows.every((row) => row.status === 'same') && !mending;
+  openSheet(title, [h('p', {}, nothing ? idle : intro), list, status, nothing ? null : h('div', { className: 'actions' }, button)], nothing ? '關閉' : '取消');
 }
 
 function openBin() {

@@ -21,14 +21,15 @@ export async function send({ title, text, url, copied = '已複製，可以貼�
   }
 }
 
-// Resolves to false when the user closed the share menu, so nothing was kept.
-export const saveFile = (name, type, text) => saveBlob(name, new Blob([text], { type }));
-export async function saveBlob(name, blob) {
+// Resolves to false when the user closed the share menu, so nothing was kept. `more` is said once the file is handed over.
+export const saveFile = (name, type, text, more) => saveBlob(name, new Blob([text], { type }), more);
+export async function saveBlob(name, blob, more = '') {
   const file = new File([blob], name, { type: blob.type });
   // iPhones offer "Save to Files" and the calendar in the share menu; browsers that cannot share the file download it.
   if (onPhone() && navigator.canShare?.({ files: [file] })) {
     try {
       await navigator.share({ files: [file] });
+      if (more) toast(more, null, 8000);
       return true;
     } catch (error) {
       if (error.name === 'AbortError') return false;
@@ -37,6 +38,6 @@ export async function saveBlob(name, blob) {
   const url = URL.createObjectURL(file);
   h('a', { href: url, download: name }).click();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
-  toast(`「${name}」在「下載」資料夾裡。`);
+  toast(`「${name}」在「下載」資料夾裡。${more}`, null, more ? 8000 : 4000);
   return true;
 }

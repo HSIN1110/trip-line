@@ -158,7 +158,8 @@ export async function photoData(id) {
   });
 }
 
-// Puts photos from a backup ([id, text] pairs) back under their ids. One that is here already stays as it is.
+// Puts photos from a backup ([id, text] pairs, or a Blob with the text) back under their ids. One that is here already stays
+// as it is.
 // `progress` hears of each one, and stops it by answering false. Resolves to how many made it (`kept`), and to a way of
 // taking out again those that were not here before (`takeBack`).
 export async function keepPhotos(pictures, progress = () => {}) {
@@ -173,7 +174,7 @@ export async function keepPhotos(pictures, progress = () => {}) {
   };
   for (const [id, text] of pictures) {
     try {
-      const photo = unpack(text);
+      const photo = unpack(typeof text === 'string' ? text : await text.text());
       await step('readwrite', ['photos'], (photos) => {
         const own = photos.get(id);
         own.onsuccess = () => {

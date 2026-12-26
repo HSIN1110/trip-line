@@ -219,21 +219,107 @@ const POSTPONED = 'trip-line-postponed';
 
 // The text is a string, or a Blob once there are photos in it: together they can be larger than the memory a phone allows.
 // `missing` counts photos that could not be read, `saves` tells which state it is: photos take a while, and another tab may
-// save meanwhile.
+// save meanwhile. Every backup is read again at once, the way an import would: `fault` says in words why its trips would not
+// come back, `good` counts the photos that would, `bad` those that would not. `progress` hears of each photo twice.
 export async function makeBackup(state, { photos = true, progress = () => {} } = {}) {
   const name = `行程線備份-${dayOf(Date.now())}.json`;
   const saves = recall(SAVES);
   const plan = JSON.stringify({ schemaVersion: 1, trips: state.trips }, null, 2);
   const ids = photos ? photosIn(state.trips) : [];
   const parts = [];
+  const marks = new Map();
   for (const [i, id] of ids.entries()) {
     const data = await photoData(id).catch(() => undefined);
     if (data === undefined) break; // This storage gives no answer; the trips do not wait for it.
-    if (data) parts.push(new Blob([`${parts.length ? ',' : ''}\n    ${JSON.stringify(id)}: ${JSON.stringify(data)}`]));
-    progress(i + 1);
+    if (data) {
+      parts.push(new Blob([`${parts.length ? ',' : ''}\n    ${JSON.stringify(id)}: ${JSON.stringify(data)}`]));
+      marks.set(id, markOf(data));
+    }
+    progress(i + 1, false);
   }
   const text = parts.length ? new Blob([plan.slice(0, -2), ',\n  "photos": {', ...parts, '\n  }\n}\n']) : plan;
-  return { name, text, saves, missing: ids.length - parts.length };
+  const { good, fault } = await checkBackup(state, text, marks, (done) => progress(done, true));
+  return { name, text, saves, missing: ids.length - parts.length, good, bad: parts.length - good, fault };
+}
+
+// A number that tells one text from another, to compare photos without holding on to them.
+export function markOf(text) {
+  let mark = text.length;
+  for (let i = 0; i < text.length; i += 1) mark = (Math.imul(mark, 31) + text.charCodeAt(i)) | 0;
+  return mark;
+}
+
+// `marks` holds for each photo in the backup, by id, what markOf makes of it.
+export async function checkBackup(state, text, marks = new Map(), progress = () => {}) {
+  const whole = new Set();
+  try {
+    const { trips, photos } = typeof text === 'string' ? readBackup(text) : await openBackup(text, (id, photo) => {
+      if (marks.get(id) === markOf(photo)) whole.add(id); else whole.delete(id);
+      progress(whole.size);
+    });
+    const fault = JSON.stringify(trips) === JSON.stringify(checkedTrips(state.trips)) ? '' : '讀回來的旅程和這裡的不一樣。';
+    return { good: [...whole].filter((id) => photos.has(id)).length, fault };
+  } catch (error) { return { good: 0, fault: error.message }; }
+}
+
+// The same as readBackup for a file. With many photos it is larger than the memory a phone allows, so they stay in the file
+// (each a Blob that is a part of it) and only one at a time is looked at, by `look` as well. That takes the lines that
+// makeBackup writes; a file that looks different is read as a whole.
+export async function openBackup(file, look = () => {}) {
+  const unreadable = () => { throw new Error('這個檔案讀不出來。'); };
+  const lines = await photosByLine(file, look).catch(unreadable);
+  if (!lines) {
+    const found = readBackup(await file.text().catch(unreadable));
+    for (const [id, photo] of found.photos) look(id, photo);
+    return found;
+  }
+  const { trips } = readBackup(`${await file.slice(0, lines.start).text().catch(unreadable)}\n}`);
+  return { trips, photos: new Map(photosIn(trips).filter((id) => lines.photos.has(id)).map((id) => [id, lines.photos.get(id)])) };
+}
+
+const PHOTO_LINE = /^ {4}"([\w-]+)": "(data:[a-z/+.-]+;base64,[A-Za-z0-9+/]*={0,2})"(,?)$/;
+// Where the trips end, and which part of the file each photo is; null unless every line is as it should be to the very end.
+async function photosByLine(file, look) {
+  const photos = new Map();
+  let start = 0; // of the photos
+  let before = '';
+  let end = '';
+  let more = true;
+  for await (const { line, at } of linesOf(file)) {
+    if (!start) {
+      if (!at && line !== '{') return null;
+      if (line === '  "photos": {' && before === '  ],') start = at - 2; // without the comma
+      before = line;
+    } else if (!more) {
+      end += `${line}\n`;
+    } else {
+      const [, id, text, comma] = line.match(PHOTO_LINE) ?? [];
+      if (!id) return null;
+      more = comma === ',';
+      const from = at + line.indexOf(text);
+      photos.delete(id); // Should one be there twice, the last one counts, as it does when the file is read whole.
+      if (isPicture(text)) { photos.set(id, file.slice(from, from + text.length)); look(id, text); }
+    }
+  }
+  return end === '  }\n}\n' ? { start, photos } : null;
+}
+
+const PIECE = 2 ** 21;
+const LONGEST = 2 * PIECE; // more than a photo that isPicture takes
+// The lines of a file and where each begins. Read so that every byte is one character, or the places would not be right.
+async function* linesOf(file) {
+  const bytes = new TextDecoder('latin1');
+  let rest = '';
+  let at = 0;
+  for (let from = 0; from < file.size && rest.length < LONGEST; from += PIECE) {
+    const lines = (rest + bytes.decode(await file.slice(from, from + PIECE).arrayBuffer())).split('\n');
+    rest = lines.pop();
+    for (const line of lines) {
+      yield { line, at };
+      at += line.length + 1;
+    }
+  }
+  if (rest) yield { line: rest, at }; // the last one, or what there is of one that is too long
 }
 
 // The trips in a backup and its photos by id, everything checked; throws in words for the user. Photos that are none, or
