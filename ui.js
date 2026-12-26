@@ -144,7 +144,8 @@ $dialog.addEventListener('close', () => {
   leave?.();
 });
 
-let shownAt = 0;
+// When the open sheet or form got what it shows now, on the clock of events.
+export let shownAt = 0;
 function show(title, kind, ...content) {
   shownAt = performance.now();
   if (!$dialog.open) opener = document.activeElement.id;

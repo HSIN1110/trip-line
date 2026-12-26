@@ -9,7 +9,7 @@ import { readyView } from './ready.js';
 import { editTrip, openShared, tripMenu } from './share.js';
 import { applyTheme } from './themes.js';
 import { go, goHome, onChange, redraw, route, state } from './state.js';
-import { $dialog, dateRange, h, icon, menu, openSheet, openingDay, refocus, toast, toastShown, today } from './ui.js';
+import { $dialog, dateRange, h, icon, menu, openSheet, openingDay, refocus, shownAt, toast, toastShown, today } from './ui.js';
 import { tidyUp } from './vault.js';
 import { offerNewer } from './vaultviews.js';
 
@@ -98,7 +98,8 @@ addEventListener('click', (event) => {
   if (!event.detail) return; // pressed with a key
   const control = event.target.closest('button, a, label');
   const name = control?.getAttribute('aria-label') ?? control?.textContent;
-  const samePlace = event.timeStamp - tapped.at < 400 && Math.hypot(event.clientX - tapped.x, event.clientY - tapped.y) < 30;
+  // What a menu opens can lie right under the finger, and choosing there changes the trip: slow double taps count too.
+  const samePlace = event.timeStamp - tapped.at < (shownAt > tapped.at ? 700 : 400) && Math.hypot(event.clientX - tapped.x, event.clientY - tapped.y) < 30;
   if (samePlace && name !== tapped.name) { event.stopPropagation(); event.preventDefault(); return; }
   tapped = { at: event.timeStamp, x: event.clientX, y: event.clientY, name };
 }, true);
