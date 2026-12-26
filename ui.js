@@ -144,7 +144,9 @@ $dialog.addEventListener('close', () => {
   leave?.();
 });
 
+let shownAt = 0;
 function show(title, kind, ...content) {
+  shownAt = performance.now();
   if (!$dialog.open) opener = document.activeElement.id;
   $dialog.setAttribute('aria-label', title);
   $dialog.className = kind;
@@ -212,8 +214,9 @@ export function openForm({ title, body, submit, save, remove, typing = false, sh
 }
 
 // A tap beside a sheet closes it. Forms stay, so a stray tap cannot lose what was typed.
+// Right after opening it is the second half of a slow double click, on the button that is now beside the sheet.
 function closeBeside(event) {
-  if (event.target !== $dialog) return;
+  if (event.target !== $dialog || event.timeStamp - shownAt < 700) return;
   const { top, bottom, left, right } = $dialog.getBoundingClientRect();
   if (event.clientY < top || event.clientY > bottom || event.clientX < left || event.clientX > right) $dialog.close();
 }

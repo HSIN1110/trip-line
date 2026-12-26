@@ -8,7 +8,10 @@ const MOST = 6;
 function showLarge(id) {
   const url = photoUrl(id);
   if (!url) return;
-  const viewer = h('dialog', { className: 'viewer', 'aria-label': '照片' }, h('button', { type: 'button', 'aria-label': '關閉照片', onclick: () => viewer.close() }, h('img', { src: url, alt: '' })));
+  const shownAt = performance.now();
+  // Right after opening it is the second half of a slow double click. A key (no detail) always closes.
+  const away = (event) => { if (!event.detail || event.timeStamp - shownAt >= 700) viewer.close(); };
+  const viewer = h('dialog', { className: 'viewer', 'aria-label': '照片' }, h('button', { type: 'button', 'aria-label': '關閉照片', onclick: away }, h('img', { src: url, alt: '' })));
   viewer.addEventListener('close', () => viewer.remove());
   document.body.append(viewer);
   viewer.showModal();
