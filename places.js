@@ -85,7 +85,9 @@ const nameKeys = /^(name|alt_name|official_name|short_name|old_name|brand)(:|$)/
 function readPlace(raw) {
   const { address = {}, category, type } = raw;
   const extra = raw.extratags ?? {};
-  const spot = { lat: Number(raw.lat), lng: Number(raw.lon) };
+  // Number(null) is 0, a place in the sea off Africa.
+  const [lat, lng] = [raw.lat, raw.lon].map((value) => (typeof value === 'number' || (typeof value === 'string' && value.trim()) ? Number(value) : NaN));
+  const spot = { lat, lng };
   if (!isSpot(spot) || typeof raw.display_name !== 'string') return [];
   // Hong Kong and Guam have their own money and emergency numbers.
   const own = Object.values(address).map((value) => String(value).match(/^(?:CN|US)-(HK|MO|GU|MP)$/)?.[1]).find(Boolean);

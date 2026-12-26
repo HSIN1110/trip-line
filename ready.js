@@ -1,9 +1,9 @@
 // Getting ready: what to pack or arrange, bookings to show at a counter, and whom to call.
 import * as core from './core.js';
-import { ASKS, bookingProblem, dialable, inOrder, likelyDates, nights, outsideTrip } from './bookings.js';
+import { ASKS, bookingProblem, dialable, endDay, inOrder, likelyDates, nights, outsideTrip } from './bookings.js';
 import { COUNTRIES, HELP_ABROAD } from './countries.js';
 import { HOME } from './online.js';
-import { GROUPS, REST, TEMPLATES, arrange, copiedItems, grouped, missing, pressing, templateItems, typedItem } from './packing.js';
+import { GROUPS, REST, TEMPLATES, arrange, copiedItems, exactly, grouped, missing, pressing, templateItems, typedItem } from './packing.js';
 import { commitTrip, commitUndoable, newId, redraw, state, withTrip } from './state.js';
 import { chips, dayColor, dayLabel, field, h, icon, linked, openForm, openSheet, outside, phaseText, toast, today } from './ui.js';
 
@@ -123,11 +123,11 @@ function useTemplate(trip, name = trip.currency !== HOME || (trip.place?.country
 }
 function copyList(trip) {
   const others = otherLists(trip);
-  pickItems(trip, { title: '從別趟旅程複製', label: '哪一趟旅程', options: others.map((other) => [other.id, other.name]), chosen: [others[0].id], type: 'radio', from: ([id]) => copiedItems(others.find((other) => other.id === id)) });
+  pickItems(trip, { title: '從別趟旅程複製', label: '哪一趟旅程', options: others.map((other) => [other.id, other.name]), chosen: [others[0].id], type: 'radio', key: exactly, from: ([id]) => copiedItems(others.find((other) => other.id === id)) });
 }
 
 // Shows what would be added, so that anything not needed can be left out before it is on the list.
-function pickItems(trip, { title, label, options, chosen, type, from }) {
+function pickItems(trip, { title, label, options, chosen, type, key, from }) {
   let items = [];
   const without = new Set();
   const choice = chips(label, 'from', options, chosen, type);
@@ -136,14 +136,14 @@ function pickItems(trip, { title, label, options, chosen, type, from }) {
   const submit = () => (wanted().length ? `加入 ${wanted().length} 項` : '加入');
   const relabel = () => { const button = preview.closest('form')?.querySelector('.primary'); if (button) button.textContent = submit(); };
   const draw = () => {
-    items = missing(from([...choice.querySelectorAll(':checked')].map((input) => input.value)), trip.checklist ?? []);
+    items = missing(from([...choice.querySelectorAll(':checked')].map((input) => input.value)), trip.checklist ?? [], key);
     const option = (item) => [String(items.indexOf(item)), item.due ? `${named(item)}，${byDate(item.due)}` : named(item)];
     preview.replaceChildren(h('p', {}, items.length ? '會加入這些，不需要的點一下拿掉：' : '沒有新的項目，選的都已經在清單上了。'),
-      ...grouped(items).map((group) => chips(group.name, 'add', group.items.map(option), group.items.filter((item) => !without.has(item.text)).map((item) => option(item)[0]), 'checkbox')));
+      ...grouped(items).map((group) => chips(group.name, 'add', group.items.map(option), group.items.filter((item) => !without.has(exactly(item))).map((item) => option(item)[0]), 'checkbox')));
     relabel();
   };
   choice.addEventListener('change', draw);
-  preview.addEventListener('change', ({ target }) => { without[target.checked ? 'delete' : 'add'](items[target.value].text); relabel(); });
+  preview.addEventListener('change', ({ target }) => { without[target.checked ? 'delete' : 'add'](exactly(items[target.value])); relabel(); });
   draw();
   openForm({
     title, submit: submit(), body: [choice, preview],
@@ -209,7 +209,8 @@ function ticket(trip, booking) {
   const asks = ASKS[kind];
   const day = core.tripDays(trip).indexOf(date) + 1;
   const call = phone && dialable(phone);
-  const later = asks.form === 'way' && nights(booking) ? h('small', {}, ` ${nights(booking) > 0 ? '+' : '−'}${Math.abs(nights(booking))} 天`) : null;
+  const over = asks.form === 'way' ? nights({ date, endDate: endDay(booking) }) : 0;
+  const later = over ? h('small', {}, ` ${over > 0 ? '+' : '−'}${Math.abs(over)} 天`) : null;
   const end = (name, clock, extra, ...lines) => h('div', {}, name ? h('small', {}, name) : null, clock ? h('time', {}, clock) : null, extra, ...lines.filter(Boolean).map((line) => h('span', {}, line)));
   const [start, finish] = {
     way: [end(null, time, null, from), endTime || to || later ? end(null, endTime ?? '', later, to) : null],

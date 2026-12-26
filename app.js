@@ -120,10 +120,15 @@ setInterval(() => { if (!document.hidden) { refreshSign(); announce(); } }, 2000
 // iPhones slide the keyboard over the page without telling the layout; this lifts the sheet above it. Some of them go on
 // reporting a keyboard that has gone, so the report only counts while a field that needs one is in use.
 const view = window.visualViewport;
+let known = { width: view?.width, height: view?.height };
 function liftSheet({ type }) {
   const typing = document.activeElement?.matches('dialog textarea, dialog input:not([type=date], [type=time], [type=radio], [type=checkbox])') && view.scale === 1;
   document.documentElement.style.setProperty('--keyboard', `${typing ? Math.max(0, Math.round(innerHeight - view.height - view.offsetTop)) : 0}px`);
-  if (typing && type === 'resize') document.activeElement.scrollIntoView({ block: 'nearest' });
+  if (type !== 'resize') return;
+  // When the keyboard comes or the phone is turned. When it goes, a form may just have said what is missing, and that has
+  // to stay in sight.
+  if (typing && (view.height < known.height || view.width !== known.width)) document.activeElement.scrollIntoView({ block: 'nearest' });
+  known = { width: view.width, height: view.height };
 }
 if (view) {
   for (const name of ['resize', 'scroll']) view.addEventListener(name, liftSheet);

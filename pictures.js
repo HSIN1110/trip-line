@@ -33,21 +33,31 @@ export const photoStrip = (ids) => h('div', { className: 'shots' }, ...ids.map(s
 // A part of a form that holds photos. They are stored at once; `ids()` tells which ones to keep.
 export function photoField(start, label, most = MOST) {
   let ids = [...start];
+  let coming = 0; // chosen, but not stored yet
   const strip = h('div', { className: 'shots' });
   const picker = h('input', { type: 'file', accept: 'image/*', multiple: most > 1, className: 'sr', 'aria-label': label });
   const add = h('label', { className: 'soft shot-add' }, icon('camera'), h('span', {}, label), picker);
+  const status = h('p', { className: 'hint', hidden: true }, '正在放進照片，請等一下。');
+  const node = h('div', { className: 'photos' }, strip, add, status);
   const draw = () => {
     strip.replaceChildren(...ids.map((id, i) => h('span', {}, small(id, i), h('button', { type: 'button', className: 'shot-off', 'aria-label': `拿掉第 ${i + 1} 張照片`, onclick: () => { ids = ids.filter((other) => other !== id); draw(); } }, icon('plus')))));
     add.hidden = ids.length >= most;
+    status.hidden = !coming;
+    node.toggleAttribute('data-busy', coming > 0);
   };
   picker.addEventListener('change', async () => {
-    const files = [...picker.files].slice(0, most - ids.length);
+    const files = [...picker.files].slice(0, Math.max(0, most - ids.length - coming));
     picker.value = '';
+    coming += files.length;
+    draw();
     for (const file of files) {
-      try { ids.push(await addPhoto(file)); } catch (error) { toast(error.message); }
+      // Another one may be taken off meanwhile, so the list is only looked up once the photo is here.
+      try { const id = await addPhoto(file); ids = [...ids, id]; } catch (error) { toast(error.message); }
+      coming -= 1;
       draw();
     }
+    if (!coming) node.dispatchEvent(new Event('photos', { bubbles: true }));
   });
   draw();
-  return { node: h('div', { className: 'photos' }, strip, add), ids: () => ids, redraw: draw };
+  return { node, ids: () => ids, redraw: draw };
 }

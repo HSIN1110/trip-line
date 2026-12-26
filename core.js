@@ -216,10 +216,36 @@ export function copyTrip({ payments, bookings, diary, photo, ...trip }, newId) {
   };
 }
 
+// By stop, the one before it on the same day.
+function before(stops) {
+  const last = new Map();
+  return new Map(stops.map((stop) => { const from = last.get(stop.date); last.set(stop.date, stop); return [stop.id, from]; }));
+}
+// Somewhere else, and not just a pin put right.
+const movedAway = (was, now) => was.lat !== null && now.lat !== null && distanceKm(was, now) > .5;
+const withoutRide = ({ ride, ...stop }) => stop;
+
+// Minutes set by hand are those from the stop before. Once another one comes before, or either of the two is somewhere
+// else, they say nothing any more.
+export function keepRides(old, trip) {
+  const [was, now] = [before(old.stops), before(trip.stops)];
+  const known = new Map(old.stops.map((stop) => [stop.id, stop]));
+  const stale = (stop) => {
+    if (stop.ride === undefined || !known.has(stop.id)) return false;
+    const [from, start] = [was.get(stop.id), now.get(stop.id)];
+    return from?.id !== start?.id || movedAway(known.get(stop.id), stop) || Boolean(from && movedAway(from, start));
+  };
+  return trip.stops.some(stale) ? { ...trip, stops: trip.stops.map((stop) => (stale(stop) ? withoutRide(stop) : stop)) } : trip;
+}
+
 // Copies of some stops on another day, among what is there already.
 export function copyStops(trip, stops, date, newId) {
   const copies = stops.map((stop) => ({ ...fresh(newId)(stop), date }));
-  return { ...trip, stops: copies.reduce(saveStop, trip.stops) };
+  const all = copies.reduce(saveStop, trip.stops);
+  // The way to a copy is the same only when it was copied together with the stop before it.
+  const [was, now] = [before(trip.stops), before(all)];
+  const same = (copy) => { const from = stops.findIndex((stop) => stop.id === was.get(stops[copies.indexOf(copy)].id)?.id); return from >= 0 && copies[from].id === now.get(copy.id)?.id; };
+  return { ...trip, stops: all.map((stop) => (copies.includes(stop) && stop.ride !== undefined && !same(stop) ? withoutRide(stop) : stop)) };
 }
 
 // A place kept for later has no day or time yet.

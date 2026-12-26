@@ -11,8 +11,9 @@ import { $dialog, AMOUNT_HELP, chips, colorAt, dayLabel, dayOptions, field, h, i
 
 const NEARLY = .8;
 const unit = (currency) => 10 ** core.DECIMALS[currency];
-// The amount in another currency, in the smallest unit; null when the rate is not known.
-const convert = (amount, from, to, rate) => (rate > 0 ? Math.round(amount / unit(from) * rate * unit(to)) : null);
+// The amount in another currency, in the smallest unit; null when the rate is not known. 300 × 0.205 comes out a hair
+// under 61.5, so the last digits, which are not real, go first.
+export const convert = (amount, from, to, rate) => (rate > 0 ? Math.round(Number((amount / unit(from) * rate * unit(to)).toPrecision(14))) : null);
 // What one unit is worth in the money of the trip: as set by hand, or today's rate.
 const rateFor = (trip, currency) => trip.rates?.[currency] ?? crossRate(currency, trip.currency);
 
@@ -31,6 +32,7 @@ export function budgetView(trip, date) {
   const when = core.tripPhase(trip, today()).phase === 'during' ? today() : date;
   const daily = core.dailyAllowance(trip, today());
   const foreign = trip.currency !== HOME || trip.expenses.some((e) => e.foreign);
+  const ratedOn = foreign ? ratesDate(trip.currency, HOME, ...trip.expenses.flatMap((e) => (e.foreign ? [e.foreign.currency] : []))) : 0;
   if (foreign) freshRates().then((news) => { if (news) redraw(); });
   const days = core.tripDays(trip).map((d) => ({ date: d, items: trip.expenses.filter((e) => e.date === d) }));
   const sum = (items) => items.reduce((total, e) => total + e.amount, 0);
@@ -52,7 +54,7 @@ export function budgetView(trip, date) {
     ...days.filter(({ items }) => items.length).map(({ date: d, items }) => h('section', { className: 'spent' },
       h('h3', {}, dayLabel(d), h('b', {}, money(sum(items)))),
       h('ul', {}, ...items.map((e) => h('li', {}, expenseRow(trip, e, money)))))),
-    foreign && ratesDate() ? h('p', { className: 'credit' }, `參考匯率的日期是 ${new Date(ratesDate()).toLocaleDateString('zh-TW')}。`, outside('https://www.exchangerate-api.com', {}, 'Rates By Exchange Rate API')) : null);
+    ratedOn ? h('p', { className: 'credit' }, `參考匯率的日期是 ${new Date(ratedOn).toLocaleDateString('zh-TW')}。`, outside('https://www.exchangerate-api.com', {}, 'Rates By Exchange Rate API')) : null);
 }
 
 function expenseRow(trip, e, money) {

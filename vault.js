@@ -218,9 +218,11 @@ const EXPORTED_SAVES = 'trip-line-exported-saves';
 const POSTPONED = 'trip-line-postponed';
 
 // The text is a string, or a Blob once there are photos in it: together they can be larger than the memory a phone allows.
-// `missing` counts photos that could not be read.
+// `missing` counts photos that could not be read, `saves` tells which state it is: photos take a while, and another tab may
+// save meanwhile.
 export async function makeBackup(state, { photos = true, progress = () => {} } = {}) {
   const name = `行程線備份-${dayOf(Date.now())}.json`;
+  const saves = recall(SAVES);
   const plan = JSON.stringify({ schemaVersion: 1, trips: state.trips }, null, 2);
   const ids = photos ? photosIn(state.trips) : [];
   const parts = [];
@@ -231,7 +233,7 @@ export async function makeBackup(state, { photos = true, progress = () => {} } =
     progress(i + 1);
   }
   const text = parts.length ? new Blob([plan.slice(0, -2), ',\n  "photos": {', ...parts, '\n  }\n}\n']) : plan;
-  return { name, text, missing: ids.length - parts.length };
+  return { name, text, saves, missing: ids.length - parts.length };
 }
 
 // The trips in a backup and its photos by id, everything checked; throws in words for the user. Photos that are none, or
@@ -315,9 +317,9 @@ function renumber(trip, taken) {
 
 // ---- When to make a backup
 export const lastExport = () => ({ at: recall(EXPORTED), changes: Math.max(0, recall(SAVES) - recall(EXPORTED_SAVES)) });
-export function noteExport(now = Date.now()) {
+export function noteExport(saves = recall(SAVES), now = Date.now()) {
   note(EXPORTED, now);
-  note(EXPORTED_SAVES, recall(SAVES));
+  note(EXPORTED_SAVES, saves);
 }
 export const postponeBackup = (now = Date.now()) => note(POSTPONED, now);
 

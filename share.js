@@ -40,7 +40,8 @@ export function shareDay(trip, date) {
 }
 
 function shareSheet(trip, { day = false } = {}) {
-  // People write codes into notes, so these only go along when someone says so, and then without what looks private.
+  // People write codes into notes, and an address may lead to a booking. Both only go along when someone says so, and then
+  // without what looks private.
   const versions = [false, true].map((notes) => {
     const plan = publicTrip(trip, { notes });
     // Started before the tap: phones only open the share menu straight from a tap, not after a wait.
@@ -48,7 +49,8 @@ function shareSheet(trip, { day = false } = {}) {
     version.data.then((text) => { version.ready = text; });
     return version;
   });
-  const noted = versions[1].plan.stops.filter((s) => s.note);
+  const noted = versions[1].plan.stops.filter((s) => s.note || s.url);
+  const what = [noted.some((s) => s.note) ? '備註' : '', noted.some((s) => s.url) ? '網址' : ''].filter(Boolean).join('和');
   const tick = h('input', { type: 'checkbox', name: 'notes' });
   const chosen = () => versions[Number(tick.checked)];
   const withLink = (kind) => async () => {
@@ -61,9 +63,9 @@ function shareSheet(trip, { day = false } = {}) {
   };
   openSheet(`分享${day ? '這一天' : '旅程'}`, [
     h('p', { className: 'when' }, '會帶出景點和時間，不含花費、清單、訂位、照片、日記和重要資訊。'),
-    noted.length ? h('label', { className: 'check' }, tick, h('span', {}, '連備註一起傳')) : null,
-    noted.length ? h('p', { className: 'hint' }, '電話、網址、代號和密碼會先拿掉，但不一定抓得乾淨，請先看過。') : null,
-    noted.length ? h('details', { className: 'extra' }, h('summary', {}, `看看會傳出去的 ${noted.length} 則備註`), h('ul', { className: 'reading' }, ...noted.map((s) => h('li', {}, h('span', {}, h('strong', {}, s.name), h('small', {}, s.note)))))) : null,
+    noted.length ? h('label', { className: 'check' }, tick, h('span', {}, `連${what}一起傳`)) : null,
+    noted.length ? h('p', { className: 'hint' }, '看起來像電話、代號、密碼或個人訂單網址的會先拿掉，但不一定抓得乾淨，請先看過。') : null,
+    noted.length ? h('details', { className: 'extra' }, h('summary', {}, `看看會傳出去的${what}（${noted.length} 站）`), h('ul', { className: 'reading' }, ...noted.map((s) => h('li', {}, h('span', {}, h('strong', {}, s.name), s.note ? h('small', {}, s.note) : null, s.url ? h('small', {}, s.url) : null))))) : null,
     menu(
       ['傳連結給朋友', '朋友點開就能看，也能加進自己的行程線', withLink('join')],
       ['傳只能看的連結', '點開就能看，沒有加進去的按鈕', withLink('view')],

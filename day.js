@@ -39,12 +39,12 @@ function hours({ open, close }) {
   return { from, to, always: from === to || (open === '00:00' && to >= 1439) };
 }
 
-// The day whose opening hours count on arriving. After midnight that is the next one, except where they are still open
-// from the evening before.
+// The day whose opening hours count on arriving. After midnight that is the next one. Where they are still open from the
+// evening before, it is that evening's, also when 00:30 was typed in by hand.
 function openingDate(stop, arrive) {
   const nights = arrive === null ? 0 : Math.floor(arrive / 1440);
   const { from, to } = hours(stop);
-  const stillOpen = nights > 0 && from > to && arrive % 1440 < to;
+  const stillOpen = arrive !== null && from > to && arrive % 1440 < to;
   return addDays(stop.date, stillOpen ? nights - 1 : nights);
 }
 

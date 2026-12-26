@@ -105,10 +105,14 @@ export const groupFor = (text) => known.get(same(text)) ?? HINTS.find(([, words]
 const inGroup = (item, group) => ({ ...item, ...(group && group !== REST && { group }) });
 export const typedItem = (line) => { const item = readItem(line); return inGroup(item, groupFor(item.text)); };
 
-// Everything on the chosen lists that is not on this one yet, each thing once.
-export function missing(wanted, list) {
-  const there = new Set(list.map((item) => same(item.text)));
-  return wanted.filter(({ text }) => !there.has(same(text)) && there.add(same(text)));
+// What somebody has written down stays as it is: 護照（爸爸） is not 護照（媽媽）, nor one thing in two groups the same.
+export const exactly = ({ text, group = REST }) => `${group}\n${text.replace(/\s/g, '').toLowerCase()}`;
+const roughly = ({ text }) => same(text);
+
+// Everything on the chosen lists that is not on this one yet, each thing once. `key` says when two are the same.
+export function missing(wanted, list, key = roughly) {
+  const there = new Set(list.map(key));
+  return wanted.filter((item) => !there.has(key(item)) && there.add(key(item)));
 }
 
 export function templateItems(names, trip, today) {

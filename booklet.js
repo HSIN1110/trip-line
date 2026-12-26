@@ -1,5 +1,6 @@
 // A trip as a booklet to print or to read on the phone: A5 pages, drawn one after the other and bound into a PDF.
 import * as core from './core.js';
+import { ASKS, arrivalDay } from './bookings.js';
 import { linkify } from './formats.js';
 import { box, figure, finish, icon, loadCover, lookOf, newPage, newPen, put, rail, station, text } from './pen.js';
 import { bindPages } from './pdf.js';
@@ -178,14 +179,18 @@ function bookingUnits({ pen, look, trip }) {
     const [x, width] = [MARGIN + 36, INNER - 72];
     const slice = (unit) => ({ ...unit, draw(ctx, y, links) { box(ctx, MARGIN, y - 0.5, INNER, unit.height + 1, 0, look.wash); unit.draw(ctx, y, links); } });
     const names = pen.lines(b.title, text(38, 700), width);
-    const twoEnds = b.from || b.to || b.endDate || b.endTime;
+    // Where it goes from here to there; or else `to` is an address, which needs the room of a whole line.
+    const leads = Boolean(b.from || (ASKS[b.kind].from && b.to));
+    const address = leads ? '' : b.to?.trim();
+    const twoEnds = leads || b.endDate || b.endTime;
     const units = [{ height: 70, keep: true, draw(ctx, y) {
       box(ctx, MARGIN, y, INNER, 71, [26, 26, 0, 0], look.wash);
       icon(ctx, ICON[b.kind] ?? b.kind, x + 18, y + 44, 38, look.coach);
       put(ctx, b.kind, x + 50, y + 54, text(28, 700), look.muted);
       if (!twoEnds) put(ctx, [dayWords(b.date), b.time].filter(Boolean).join(' '), x + width, y + 55, figure(34), look.ink, 'right');
     } }, ...names.map((line) => slice({ height: 52, keep: true, draw: (ctx, y) => put(ctx, line, x, y + 38, text(38, 700), look.ink) }))];
-    if (twoEnds) units.push(...endUnits(pen, look, b, x, width).map(slice));
+    if (twoEnds) units.push(...endUnits(pen, look, b, leads, x, width).map(slice));
+    if (address) units.push(...paragraph(pen, look, address, { x, width, size: 30, wrap: slice }), slice(space(10, true)));
     const stub = [['訂位代號', b.code, figure(40)], ['電話', b.phone, figure(34)]].filter(([, value]) => value?.trim());
     const more = [b.url?.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''), b.note?.trim()];
     if (stub.length || more.some(Boolean)) units.push(tear(look));
@@ -223,13 +228,12 @@ const tear = (look) => ({ height: 44, keep: true, draw(ctx, y) {
 } });
 
 // From here to there, or from the first day to the last: two stations and the line between them.
-function endUnits(pen, look, b, x, width) {
+function endUnits(pen, look, b, leads, x, width) {
   const half = width / 2 - 30;
   const [start, end] = TWO_ENDS[b.kind] ?? ['', ''];
-  const isPlace = Boolean(b.from || b.to);
-  const font = text(30, isPlace ? 700 : 400);
-  const places = (isPlace ? [b.from, b.to] : [start, end]).map((words) => (words ? pen.lines(words, font, half, 3) : []));
-  const when = [[dayWords(b.date), b.time], [dayWords(b.endDate ?? (b.endTime ? b.date : '')), b.endTime]];
+  const font = text(30, leads ? 700 : 400);
+  const places = (leads ? [b.from, b.to] : [start, end]).map((words) => (words ? pen.lines(words, font, half) : []));
+  const when = [[dayWords(b.date), b.time], [dayWords(arrivalDay(b)), b.endTime]];
   const rows = Math.max(...places.map((lines) => lines.length));
   return [{ height: 118 + rows * 42, keep: true, draw(ctx, y) {
     const middle = y + 34;
@@ -242,7 +246,7 @@ function endUnits(pen, look, b, x, width) {
     when.forEach(([date, time], i) => {
       const [at, align] = i ? [x + width, 'right'] : [x, 'left'];
       put(ctx, [date, time].filter(Boolean).join(' '), at, middle + 62, figure(36), look.ink, align);
-      places[i].forEach((line, n) => put(ctx, line, at, middle + 106 + n * 42, font, isPlace ? look.ink : look.muted, align));
+      places[i].forEach((line, n) => put(ctx, line, at, middle + 106 + n * 42, font, leads ? look.ink : look.muted, align));
     });
   } }];
 }

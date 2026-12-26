@@ -37,7 +37,7 @@ export function tripCalendar(trip, now = new Date()) {
   const later = (date, time, minutes) => new Date(Date.parse(`${date}T${time}:00Z`) + minutes * 60000).toISOString().slice(0, 16);
   const stops = trip.stops.filter((s) => s.time).flatMap((s) => {
     const start = `${s.date}T${s.time}`;
-    const following = trip.stops.filter((o) => o.date === s.date && o.time > s.time).map((o) => `${o.date}T${o.time}`);
+    const following = trip.stops.filter((o) => o.time).map((o) => `${o.date}T${o.time}`).filter((time) => time > start);
     const end = s.stay ? later(s.date, s.time, s.stay) : [later(s.date, s.time, 60), ...following].sort()[0];
     return event(s.id, `DTSTART:${compact(start)}00`, `DTEND:${compact(end)}00`, `SUMMARY:${text(s.name)}`,
       ...(s.lat === null ? [] : [`LOCATION:${text(s.name)}`, `GEO:${s.lat.toFixed(6)};${s.lng.toFixed(6)}`]), ...(s.note ? [`DESCRIPTION:${text(s.note)}`] : []),
@@ -105,17 +105,26 @@ export async function decodeTrip(text, newId) {
   }
 }
 
+// What ends the sentence is no part of the address, but a bracket that was opened in it is: /wiki/Paris_(mythology)
+function trimmed(link) {
+  let end = link.length;
+  let open = link.split(')').length - link.split('(').length; // closed more often than opened
+  for (; end && (/[.,;:!?]/.test(link[end - 1]) || (link[end - 1] === ')' && open > 0)); end -= 1) if (link[end - 1] === ')') open -= 1;
+  return link.slice(0, end);
+}
+
 // Splits a note into plain text, web links and phone numbers.
 export function linkify(text) {
   const parts = [];
   let last = 0;
-  for (const { 0: found, index } of text.matchAll(/https?:\/\/[^\s<>"'，。、；！？）」]+|(?:\+\d{1,3}|\b0)[\d ()-]{7,16}\d\b/g)) {
+  for (const { 0: found, index } of text.matchAll(/https?:\/\/[^\s<>"'，。、；！？）」]+|(?:\+\d{1,3}|\b0)[\d ()-]{7,16}\d\b/gi)) {
+    const web = /^http/i.test(found);
     // "02-2345-6789 18:00" is a number and a time, not one long number.
     const number = () => (/[:：/]/.test(text[index + found.length] ?? '') ? found.replace(/ \d{1,2}$/, '') : found).replace(/^(0[1-9](?:\D*\d){7,}?) .*$/, '$1');
-    const link = found.startsWith('http') ? found.replace(/[.,;:!?)]+$/, '') : number();
+    const link = web ? trimmed(found) : number();
     const digits = link.replace(/\D/g, '').length;
-    if (link.startsWith('http') || (digits >= 9 && digits <= 15)) {
-      parts.push(text.slice(last, index), { text: link, href: link.startsWith('http') ? link : `tel:${link.replace(/[^\d+]/g, '')}` });
+    if (web || (digits >= 9 && digits <= 15)) {
+      parts.push(text.slice(last, index), { text: link, href: web ? link : `tel:${link.replace(/[^\d+]/g, '')}` });
       last = index + link.length;
     }
   }

@@ -56,18 +56,25 @@ export function crossRate(from, to) {
   const { rates } = recall(RATES);
   return rates?.[from] > 0 && rates[to] > 0 ? rates[to] / rates[from] : null;
 }
-export const ratesDate = () => recall(RATES).at ?? 0;
+// How old they are, for all or only for some: one the service left out keeps the day it is from.
+export function ratesDate(...currencies) {
+  const { at = 0, since = {} } = recall(RATES);
+  return Math.min(at, ...Object.entries(since).filter(([currency]) => !currencies.length || currencies.includes(currency)).map(([, day]) => day));
+}
 
 let ratesAsked = 0;
 // Published once a day. Resolves to whether there is something new to show.
 export async function freshRates() {
-  if (Date.now() - ratesDate() < 24 * HOUR || Date.now() - ratesAsked < HOUR / 6) return false;
+  if (Date.now() - (recall(RATES).at ?? 0) < 24 * HOUR || Date.now() - ratesAsked < HOUR / 6) return false;
   ratesAsked = Date.now();
   try {
     const { result, rates } = await ask(`https://open.er-api.com/v6/latest/${HOME}`);
-    if (result !== 'success') return false;
-    const wanted = Object.keys(core.DECIMALS).filter((currency) => rates[currency] > 0);
-    keep(RATES, { at: Date.now(), rates: Object.fromEntries(wanted.map((currency) => [currency, rates[currency]])) });
+    // Everything is counted from the money at home. Without it the old ones are better, and so they are for one left out.
+    if (result !== 'success' || !(rates[HOME] > 0)) return false;
+    const given = Object.fromEntries(Object.keys(core.DECIMALS).filter((currency) => rates[currency] > 0).map((currency) => [currency, rates[currency]]));
+    const old = recall(RATES);
+    const left = Object.keys(old.rates ?? {}).filter((currency) => !given[currency]);
+    keep(RATES, { at: Date.now(), rates: { ...old.rates, ...given }, ...(left.length && { since: Object.fromEntries(left.map((currency) => [currency, old.since?.[currency] ?? old.at])) }) });
     return true;
   } catch { return false; }
 }

@@ -68,6 +68,7 @@ export function nextSign(trip, date) {
 }
 
 // The countdown moves on, but only what has changed is swapped: a button must not vanish from under a finger.
+// What is left of the day changes with the next stop.
 export function refreshSign() {
   const current = route();
   const sign = document.querySelector('.next');
@@ -77,6 +78,12 @@ export function refreshSign() {
   if (sign.children.length === next.length) [...sign.children].forEach((part, i) => { if (!part.isEqualNode(next[i])) part.replaceWith(next[i]); });
   else sign.replaceChildren(...next);
   if (focused && !sign.contains(document.activeElement)) refocus(focused);
+  const list = document.querySelector('.coming');
+  const coming = list && comingUp(current.trip, current.date);
+  if (!list || list.isEqualNode(coming)) return;
+  const used = list.contains(document.activeElement) ? document.activeElement.id : '';
+  list.replaceWith(coming);
+  if (used) refocus(used);
 }
 
 const RAINY = 60;
@@ -98,13 +105,19 @@ export function weatherLine(trip, date) {
   return line;
 }
 
-export function nowView(trip, date) {
+const row = (trip) => ({ stop, arrive, guessed }) => h('li', {}, h('button', { id: `ahead-${stop.id}`, onclick: () => showStop(trip, stop) },
+  h('time', {}, arrive === null ? '' : guessed ? `約 ${clockText(arrive)}` : toClock(arrive)), h('span', {}, stop.name), stop.kind ? icon(stop.kind) : null));
+
+function comingUp(trip, date) {
   const stops = trip.stops.filter((s) => s.date === date);
   const next = core.nextStop(stops, clock());
-  const been = stops.filter((s) => s.done);
   const ahead = planOf(trip, stops).filter(({ stop }) => !stop.done && stop !== next);
-  const row = ({ stop, arrive, guessed }) => h('li', {}, h('button', { id: `ahead-${stop.id}`, onclick: () => showStop(trip, stop) },
-    h('time', {}, arrive === null ? '' : guessed ? `約 ${clockText(arrive)}` : toClock(arrive)), h('span', {}, stop.name), stop.kind ? icon(stop.kind) : null));
+  return h('section', { className: 'coming' }, ...(ahead.length ? [h('h2', {}, next ? '接下來' : '沒去的站'), h('ol', { className: 'ahead' }, ...ahead.map(row(trip)))] : []));
+}
+
+export function nowView(trip, date) {
+  const stops = trip.stops.filter((s) => s.date === date);
+  const been = stops.filter((s) => s.done);
   return h('div', { className: 'list now' },
     nextSign(trip, date),
     h('div', { className: 'quick' },
@@ -112,7 +125,7 @@ export function nowView(trip, date) {
       h('button', { id: 'quick-stop', className: 'soft', onclick: () => editStop(trip, { date }) }, icon('plus'), '加一站'),
       h('button', { id: 'quick-here', className: 'soft', onclick: () => showMe().then(refreshSign) }, icon('locate'), '我的位置')),
     weatherLine(trip, date),
-    ahead.length ? h('section', {}, h('h2', {}, next ? '接下來' : '沒去的站'), h('ol', { className: 'ahead' }, ...ahead.map(row))) : null,
-    been.length ? h('details', { className: 'been' }, h('summary', {}, `已經到過 ${been.length} 站`), h('ol', { className: 'ahead' }, ...planOf(trip, stops).filter(({ stop }) => stop.done).map(row))) : null,
+    comingUp(trip, date),
+    been.length ? h('details', { className: 'been' }, h('summary', {}, `已經到過 ${been.length} 站`), h('ol', { className: 'ahead' }, ...planOf(trip, stops).filter(({ stop }) => stop.done).map(row(trip)))) : null,
     been.length ? diaryCard(trip, date) : null);
 }

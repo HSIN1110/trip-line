@@ -31,6 +31,14 @@ function load() {
   }
 }
 
+// What is stored now. Behind an open dialog this page may not have caught up with another tab yet.
+export function latest() {
+  try {
+    const text = localStorage.getItem(KEY);
+    return text === null || text === storedText ? state : core.parseState(text);
+  } catch { return state; }
+}
+
 export const onChange = (run) => { draw = run; };
 export const redraw = () => draw();
 
@@ -77,7 +85,7 @@ export function commit(next, why = '') {
   return null;
 }
 
-export const withTrip = (trip) => ({ ...state, trips: state.trips.map((t) => (t.id === trip.id ? trip : t)) });
+export const withTrip = (trip) => ({ ...state, trips: state.trips.map((t) => (t.id === trip.id ? core.keepRides(t, trip) : t)) });
 export const commitTrip = (trip) => commit(withTrip(trip));
 
 // Saves, says what happened, and offers the way back.

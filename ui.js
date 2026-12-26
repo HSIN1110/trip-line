@@ -167,6 +167,7 @@ export function openSheet(title, body, close = '關閉') {
 export const menu = (...items) => h('ul', { className: 'menu' }, ...items.filter(Boolean).map(([label, detail, run]) => h('li', {}, h('button', { type: 'button', onclick: run }, h('strong', {}, label), detail ? h('span', {}, detail) : null))));
 
 // `shown` runs every time the form appears, also when someone comes back to a half filled one.
+const WAIT = '照片還在放進來，好了再按一次。';
 export function openForm({ title, body, submit, save, remove, typing = false, shown }) {
   const error = h('p', { className: 'error', role: 'alert' });
   const finish = () => { onLeaving = null; $dialog.close(); };
@@ -184,12 +185,15 @@ export function openForm({ title, body, submit, save, remove, typing = false, sh
   } }, '刪除');
   const form = h('form', { noValidate: true, onsubmit: (event) => {
     event.preventDefault();
+    // Saved now, the photos that are still being made smaller would be lost.
+    if (form.querySelector('[data-busy]')) { done(WAIT); return; }
     const data = new FormData(event.target);
     done(save(Object.fromEntries(data), data));
   } }, heading(title, !typing), ...body.filter(Boolean), error, h('div', { className: 'actions' },
     h('button', { className: 'primary' }, submit),
     h('button', { type: 'button', className: 'quiet', onclick: finish }, '取消'),
     removeButton ?? null));
+  form.addEventListener('photos', () => { if (error.textContent === WAIT) error.textContent = ''; });
   // The phone's back button closes a form without asking, so what was typed can be picked up again.
   const from = location.hash;
   const typed = () => JSON.stringify([...new FormData(form)]);

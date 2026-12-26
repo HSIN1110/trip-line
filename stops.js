@@ -18,7 +18,7 @@ const STAYS = [15, 30, 45, 60, 90, 120, 150, 180, 240, 300, 360, 480];
 const SPENT_ON = { 景點: '門票' };
 
 export function hoursText({ open, close, shut }) {
-  const hours = open && close ? `${open}–${close}` : open ? `${open} 開門` : close ? `${close} 關門` : '';
+  const hours = open && open === close ? '24 小時' : open && close ? `${open}–${close}` : open ? `${open} 開門` : close ? `${close} 關門` : '';
   const days = shut ? `星期${WEEK.filter(([day]) => shut.includes(Number(day))).map(([, name]) => name).join('、')}公休` : '';
   return [hours, days].filter(Boolean).join('，');
 }

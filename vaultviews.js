@@ -2,7 +2,7 @@
 import { hideToast, $dialog, dateRange, dayLabel, h, icon, menu, openForm, openSheet, openingDay, toast } from './ui.js';
 import { keepPhotos, photosHere, photosIn } from './photos.js';
 import { saveFile } from './send.js';
-import { commit, commitUndoable, damagedData, go, redraw, state } from './state.js';
+import { commit, commitUndoable, damagedData, go, latest, redraw, state } from './state.js';
 import { BIN_DAYS, backupDue, binTrip, binned, comparePlans, dayOf, emptyBin, findNewer, lastExport, makeBackup, mergeTrips, noteExport, postponeBackup, readBackup, unbin, versionText, versions } from './vault.js';
 
 const when = (at) => `${dayLabel(dayOf(at))}${new Date(at).toTimeString().slice(0, 5)}`;
@@ -33,24 +33,25 @@ function exportedText() {
   return at ? `上次匯出是 ${new Date(at).toLocaleDateString('zh-TW')}${changes ? `，之後改過 ${changes} 次` : ''}。` : '這台裝置還沒有匯出過。';
 }
 
-async function hand({ name, text }) {
+async function hand({ name, text, saves }) {
   if (!await saveFile(name, 'application/json', text)) return;
-  noteExport();
+  noteExport(saves);
   if ($dialog.open) $dialog.close();
   redraw();
 }
 async function exportBackup() {
-  const count = photosIn(state.trips).length;
-  if (!count) { hand(await makeBackup(state)); return; }
+  const now = latest();
+  const count = photosIn(now.trips).length;
+  if (!count) { hand(await makeBackup(now)); return; }
   // Phones only open the share menu straight from a tap, so the file is made first and a second tap hands it over.
   let ready;
   const status = h('p', { className: 'hint', role: 'status' });
   const all = h('button', { type: 'button', className: 'primary', disabled: true, onclick: () => hand(ready) }, `正在放進照片 0／${count}`);
   openSheet('匯出備份', [
     h('p', {}, '照片會讓檔案變大。只匯出行程的話，檔案很小，但換手機後看不到照片。'), status,
-    h('div', { className: 'actions' }, all, h('button', { type: 'button', className: 'outline', onclick: async () => hand(await makeBackup(state, { photos: false })) }, '只匯出行程')),
+    h('div', { className: 'actions' }, all, h('button', { type: 'button', className: 'outline', onclick: async () => hand(await makeBackup(latest(), { photos: false })) }, '只匯出行程')),
   ], '取消');
-  ready = await makeBackup(state, { progress: (done) => { all.textContent = `正在放進照片 ${done}／${count}`; } });
+  ready = await makeBackup(now, { progress: (done) => { all.textContent = `正在放進照片 ${done}／${count}`; } });
   if (ready.missing) status.textContent = `有 ${ready.missing} 張照片不在這台裝置上，沒有放進去。`;
   all.textContent = `連照片一起匯出（${size(ready.text.size ?? 0)}）`;
   all.disabled = ready.missing === count;

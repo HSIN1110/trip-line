@@ -1,6 +1,6 @@
 // Map tiles are never cached: the OpenStreetMap tile policy forbids offline use.
 // The suffix is a hash of FILES; `npm test` fails and prints the new one when they change.
-const CACHE = 'trip-line-c7c11c8d56';
+const CACHE = 'trip-line-4a363b21f4';
 const FILES = ['./', 'index.html', 'app.css', 'charts.css', 'ready.css', 'vault.css', 'app.js', 'ask.js', 'assist.js', 'booklet.js', 'bookings.js', 'charts.js', 'core.js', 'countries.js', 'day.js', 'db.js', 'destinations.js', 'example.js', 'formats.js', 'home.js', 'look.js', 'map.js', 'memories.js', 'money.js', 'now.js', 'online.js', 'packing.js', 'pdf.js', 'pen.js', 'photos.js', 'pictures.js', 'places.js', 'plan.js', 'poster.js', 'question.js', 'ready.js', 'report.js', 'routes.js', 'send.js', 'share.js', 'state.js', 'stations.js', 'stops.js', 'themes.js', 'typeset.js', 'ui.js', 'vault.js', 'vaultviews.js', 'ways.js', 'wording.js', 'manifest.webmanifest', 'icon.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'covers/coast.svg', 'covers/coast-dusk.svg', 'covers/mountain.svg', 'covers/mountain-dusk.svg', 'covers/field.svg', 'covers/field-dusk.svg', 'covers/island.svg', 'covers/island-dusk.svg', 'covers/temple.svg', 'covers/temple-dusk.svg', 'covers/city.svg', 'covers/city-dusk.svg', 'covers/snow.svg', 'covers/snow-dusk.svg', 'covers/night.svg', 'vendor/leaflet.js', 'vendor/leaflet.css'];
 
 // For some minutes after an update a web host can still hand out old files. A mix of old and new would break the app
