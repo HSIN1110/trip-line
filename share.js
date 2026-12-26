@@ -15,7 +15,7 @@ import { commit, commitTrip, go, goHome, newId, state } from './state.js';
 import { COVERS, THEMES } from './themes.js';
 import { LISTS } from './vault.js';
 import { throwAway } from './vaultviews.js';
-import { publicTrip } from './wording.js';
+import { publicName, publicTrip } from './wording.js';
 import { $dialog, AMOUNT_HELP, chips, dateRange, field, h, icon, installed, menu, onIPhone, onPhone, openForm, openingDay, openSheet, select, toast, dayLabel, linked, today } from './ui.js';
 
 // LINE opens links in its own browser, which forgets everything; this parameter asks for the real one.
@@ -64,7 +64,7 @@ function shareSheet(trip, { day = false, whole = trip, notes = false } = {}) {
     $dialog.close();
     toast(NO_LINK);
   };
-  const withText = () => send({ title: trip.name, text: tripText(trip) });
+  const withText = () => send({ title: trip.name, text: tripText(publicTrip(trip)) });
   const look = h('button', { type: 'button', className: 'soft', onclick: async () => {
     const shown = chosen(); // and this one is sent, whatever is ticked by then
     const text = await shown.data;
@@ -98,7 +98,7 @@ function showPreview({ trip, whole, plan, got, sendLink, sendText, back }) {
     got && isLong(got) ? h('p', { className: 'hint' }, '景點比較多，朋友那邊會先收起來，點「每天的行程」才展開。') : null,
     ...(got ? [h('p', { className: 'hint' }, `朋友按「加進我的旅程」後會有自己的一份${takenAlong(got)}。只能看的連結沒有這個按鈕。`)] : []),
     ...staying(trip, whole, plan), h('div', { className: 'actions' }, got ? button('傳連結給朋友', sendLink) : null, h('button', { type: 'button', className: 'outline', onclick: back }, '回上一步')));
-  const text = h('div', { hidden: true }, h('div', { className: 'friend plain-text' }, tripText(trip)),
+  const text = h('div', { hidden: true }, h('div', { className: 'friend plain-text' }, tripText(publicTrip(trip))),
     ...staying(trip, whole), h('div', { className: 'actions' }, button('傳文字版', sendText), h('button', { type: 'button', className: 'outline', onclick: back }, '回上一步')));
   const kinds = chips('朋友收到的', 'kind', [['link', '連結打開後'], ['text', '文字版']], ['link']);
   kinds.addEventListener('change', ({ target }) => { link.hidden = target.value !== 'link'; text.hidden = !link.hidden; });
@@ -115,14 +115,14 @@ function takenAlong(trip) {
 // What does not go to others, in words. `plan` is what goes, or nothing for the text, which has neither notes nor addresses.
 function staying(trip, whole, plan) {
   const bare = (note) => note.replace(/\s+/g, '').replace(/[，；,;]$/, '');
-  const left = trip.stops.map((stop, i) => ({ name: stop.name, note: bare(stop.note) !== bare(plan?.stops[i].note ?? ''), url: Boolean(stop.url && !plan?.stops[i].url) }));
+  const left = trip.stops.map((stop, i) => ({ name: stop.name, renamed: publicName(stop.name, stop.kind) !== stop.name.replace(/\s+/g, ' ').trim(), note: bare(stop.note) !== bare(plan?.stops[i].note ?? ''), url: Boolean(stop.url && !plan?.stops[i].url) }));
   const sent = plan?.stops.some((stop) => stop.note || stop.url);
   const [notes, urls] = ['note', 'url'].map((key) => left.filter((stop) => stop[key]).length);
   const photos = photosIn(whole).length;
   const all = [!sent && notes ? `${notes} 站的備註` : '', !sent && urls ? `${urls} 個網址` : '',
     ...Object.entries(LISTS).map(([key, words]) => (key !== 'stops' && whole[key]?.length ? `${whole[key].length} ${words}` : '')),
     photos ? `${photos} 張照片` : '', whole.budget ? '預算' : '', whole.memo ? '重要資訊' : ''].filter(Boolean);
-  const cut = sent ? left.filter((stop) => stop.note || stop.url).map((stop) => stop.name) : [];
+  const cut = left.filter((stop) => stop.renamed || (sent && (stop.note || stop.url))).map((stop) => stop.name);
   return [
     cut.length ? h('p', { className: 'hint' }, `這些站裡像代號、電話或訂單網址的內容，已經先拿掉：${cut.slice(0, 4).join('、')}${cut.length > 4 ? `等 ${cut.length} 站` : ''}。`) : null,
     all.length ? h('p', { className: 'hint' }, `留在你這裡，不會傳出去：${all.join('、')}。`) : null,

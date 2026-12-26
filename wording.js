@@ -67,13 +67,14 @@ export function publicNote(note) {
 // unless someone has seen it and says so, and these not even then.
 const isPublic = (url) => url && !/[?#@]/.test(url);
 
-// The trip as others get it: without notes and addresses, or with what of them is not private.
+// The trip as others get it: without notes and addresses, or with what of them is not private. Names lose the phone
+// numbers and addresses somebody put there, as they do in the pictures.
 export const publicTrip = (trip, { notes = false } = {}) => ({
-  ...trip, stops: trip.stops.map(({ url, ...stop }) => ({ ...stop, note: notes ? publicNote(stop.note) : '', ...(notes && isPublic(url) && { url }) })),
+  ...trip, stops: trip.stops.map(({ url, ...stop }) => ({ ...stop, name: publicName(stop.name, stop.kind), note: notes ? publicNote(stop.note) : '', ...(notes && isPublic(url) && { url }) })),
 });
 
 export function publicName(name, kind = '景點') {
-  const kept = linkify(name).filter((part) => !part.href).join('').replace(LONG_NUMBER, '').replace(/[（(]\s*[)）]/g, '');
+  const kept = linkify(name).filter((part) => !part.href).join('').replace(LONG_NUMBER, (number) => (DATE.test(number) ? number : '')).replace(/[（(]\s*[)）]/g, '');
   return kept.replace(/\s+/g, ' ').trim() || kind;
 }
 
