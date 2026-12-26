@@ -4,6 +4,7 @@ import * as core from './core.js';
 import { COUNTRIES } from './countries.js';
 import { decodeTrip, encodeTrip, tripCalendar, tripText } from './formats.js';
 import { showRecap } from './memories.js';
+import { photosIn } from './photos.js';
 import { photoField, photoReady } from './pictures.js';
 import { coverFor, drawn, printLook } from './look.js';
 import { findDestination } from './places.js';
@@ -12,6 +13,7 @@ import { MOVES } from './routes.js';
 import { saveFile, send } from './send.js';
 import { commit, commitTrip, go, goHome, newId, state } from './state.js';
 import { COVERS, THEMES } from './themes.js';
+import { LISTS } from './vault.js';
 import { throwAway } from './vaultviews.js';
 import { publicTrip } from './wording.js';
 import { $dialog, AMOUNT_HELP, chips, dateRange, field, h, icon, installed, menu, onIPhone, onPhone, openForm, openingDay, openSheet, select, toast, dayLabel, linked, today } from './ui.js';
@@ -36,14 +38,15 @@ export function tripMenu(trip) {
 // One day of a trip, as a small trip of its own.
 export function shareDay(trip, date) {
   const number = core.tripDays(trip).indexOf(date) + 1;
-  shareSheet({ ...trip, name: `${trip.name}（第 ${number} 天）`, startDate: date, endDate: date, stops: trip.stops.filter((s) => s.date === date), expenses: [], payments: [], bookings: [] }, { day: true });
+  shareSheet({ ...trip, name: `${trip.name}（第 ${number} 天）`, startDate: date, endDate: date, stops: trip.stops.filter((s) => s.date === date), expenses: [], payments: [], bookings: [] }, { day: true, whole: trip });
 }
 
-function shareSheet(trip, { day = false } = {}) {
+// `whole` is the trip that a single day was taken from.
+function shareSheet(trip, { day = false, whole = trip, notes = false } = {}) {
   // People write codes into notes, and an address may lead to a booking. Both only go along when someone says so, and then
   // without what looks private.
-  const versions = [false, true].map((notes) => {
-    const plan = publicTrip(trip, { notes });
+  const versions = [false, true].map((along) => {
+    const plan = publicTrip(trip, { notes: along });
     // Started before the tap: phones only open the share menu straight from a tap, not after a wait.
     const version = { plan, data: encodeTrip(plan).catch(() => '') };
     version.data.then((text) => { version.ready = text; });
@@ -51,28 +54,79 @@ function shareSheet(trip, { day = false } = {}) {
   });
   const noted = versions[1].plan.stops.filter((s) => s.note || s.url);
   const what = [noted.some((s) => s.note) ? '備註' : '', noted.some((s) => s.url) ? '網址' : ''].filter(Boolean).join('和');
-  const tick = h('input', { type: 'checkbox', name: 'notes' });
+  const tick = h('input', { type: 'checkbox', name: 'notes', checked: notes });
   const chosen = () => versions[Number(tick.checked)];
-  const withLink = (kind) => async () => {
-    const { ready, data } = chosen();
+  const withLink = (kind, which = chosen) => async () => {
+    const { ready, data } = which();
     const text = ready ?? await data;
     const url = text && shareUrl(text, kind);
     if (url && url.length <= LONGEST) { send({ title: trip.name, url, copied: onlyHere ? '已複製，但現在只有這台電腦打得開。放上網之後，朋友才點得開。' : undefined }); return; }
     $dialog.close();
-    toast('這趟旅程太長，或手機系統太舊，做不成連結。可以改傳文字版。');
+    toast(NO_LINK);
   };
+  const withText = () => send({ title: trip.name, text: tripText(trip) });
+  const look = h('button', { type: 'button', className: 'soft', onclick: async () => {
+    const shown = chosen(); // and this one is sent, whatever is ticked by then
+    const text = await shown.data;
+    // Out of the very link, so that it cannot show anything else than what a friend gets.
+    const got = shareUrl(text, 'join').length <= LONGEST ? await decodeTrip(text, newId).catch(() => null) : null;
+    if (!$dialog.open || !look.isConnected) return;
+    showPreview({
+      trip, whole, got, plan: shown.plan, sendText: withText, sendLink: withLink('join', () => shown), back: () => shareSheet(trip, { day, whole, notes: shown === versions[1] }),
+    });
+  } }, '先看朋友會看到什麼');
   openSheet(`分享${day ? '這一天' : '旅程'}`, [
     h('p', { className: 'when' }, '會帶出景點和時間，不含花費、清單、訂位、照片、日記和重要資訊。'),
     noted.length ? h('label', { className: 'check' }, tick, h('span', {}, `連${what}一起傳`)) : null,
     noted.length ? h('p', { className: 'hint' }, '看起來像電話、代號、密碼或個人訂單網址的會先拿掉，但不一定抓得乾淨，請先看過。') : null,
-    noted.length ? h('details', { className: 'extra' }, h('summary', {}, `看看會傳出去的${what}（${noted.length} 站）`), h('ul', { className: 'reading' }, ...noted.map((s) => h('li', {}, h('span', {}, h('strong', {}, s.name), s.note ? h('small', {}, s.note) : null, s.url ? h('small', {}, s.url) : null))))) : null,
+    h('div', { className: 'softs' }, look),
     menu(
       ['傳連結給朋友', '朋友點開就能看，也能加進自己的行程線', withLink('join')],
       ['傳只能看的連結', '點開就能看，沒有加進去的按鈕', withLink('view')],
-      ['傳文字版', '每天的時間和景點，適合貼到 LINE 群組', () => send({ title: trip.name, text: tripText(trip) })],
+      ['傳文字版', '每天的時間和景點，適合貼到 LINE 群組', withText],
       ['做成圖片', '一張好看的行程圖，直接傳給大家', () => makePictures(chosen().plan)],
       day ? null : ['做成 PDF 手冊', '可以列印，也能在手機上翻', () => askBooklet(trip, chosen().plan)],
     )]);
+}
+
+const NO_LINK = '這趟旅程太長，或手機系統太舊，做不成連結。可以改傳文字版。';
+// `got` is the trip as it comes out of the link, or null when there can be none.
+function showPreview({ trip, whole, plan, got, sendLink, sendText, back }) {
+  const button = (label, run) => h('button', { type: 'button', className: 'primary', onclick: run }, label);
+  const link = h('div', {},
+    got ? h('div', { className: 'friend' }, h('h3', {}, got.name), ...arrived(got, true)) : h('p', { className: 'hint' }, NO_LINK),
+    got && isLong(got) ? h('p', { className: 'hint' }, '景點比較多，朋友那邊會先收起來，點「每天的行程」才展開。') : null,
+    ...(got ? [h('p', { className: 'hint' }, `朋友按「加進我的旅程」後會有自己的一份${takenAlong(got)}。只能看的連結沒有這個按鈕。`)] : []),
+    ...staying(trip, whole, plan), h('div', { className: 'actions' }, got ? button('傳連結給朋友', sendLink) : null, h('button', { type: 'button', className: 'outline', onclick: back }, '回上一步')));
+  const text = h('div', { hidden: true }, h('div', { className: 'friend plain-text' }, tripText(trip)),
+    ...staying(trip, whole), h('div', { className: 'actions' }, button('傳文字版', sendText), h('button', { type: 'button', className: 'outline', onclick: back }, '回上一步')));
+  const kinds = chips('朋友收到的', 'kind', [['link', '連結打開後'], ['text', '文字版']], ['link']);
+  kinds.addEventListener('change', ({ target }) => { link.hidden = target.value !== 'link'; text.hidden = !link.hidden; });
+  openSheet('朋友會看到這樣', [kinds, link, text]);
+}
+
+// What of a shared trip only shows once it was added.
+function takenAlong(trip) {
+  const some = (...keys) => trip.stops.some((stop) => keys.some((key) => stop[key] !== undefined));
+  const parts = [some('stay') && '停留時間', some('open', 'close', 'shut') && '營業時間', (trip.by || some('by', 'ride')) && '交通方式', trip.place && '目的地', (trip.cover || trip.theme) && '封面和顏色'].filter(Boolean);
+  return parts.length ? `，還會帶上${parts.join('、')}` : '';
+}
+
+// What does not go to others, in words. `plan` is what goes, or nothing for the text, which has neither notes nor addresses.
+function staying(trip, whole, plan) {
+  const bare = (note) => note.replace(/\s+/g, '').replace(/[，；,;]$/, '');
+  const left = trip.stops.map((stop, i) => ({ name: stop.name, note: bare(stop.note) !== bare(plan?.stops[i].note ?? ''), url: Boolean(stop.url && !plan?.stops[i].url) }));
+  const sent = plan?.stops.some((stop) => stop.note || stop.url);
+  const [notes, urls] = ['note', 'url'].map((key) => left.filter((stop) => stop[key]).length);
+  const photos = photosIn(whole).length;
+  const all = [!sent && notes ? `${notes} 站的備註` : '', !sent && urls ? `${urls} 個網址` : '',
+    ...Object.entries(LISTS).map(([key, words]) => (key !== 'stops' && whole[key]?.length ? `${whole[key].length} ${words}` : '')),
+    photos ? `${photos} 張照片` : '', whole.budget ? '預算' : '', whole.memo ? '重要資訊' : ''].filter(Boolean);
+  const cut = sent ? left.filter((stop) => stop.note || stop.url).map((stop) => stop.name) : [];
+  return [
+    cut.length ? h('p', { className: 'hint' }, `這些站裡像代號、電話或訂單網址的內容，已經先拿掉：${cut.slice(0, 4).join('、')}${cut.length > 4 ? `等 ${cut.length} 站` : ''}。`) : null,
+    all.length ? h('p', { className: 'hint' }, `留在你這裡，不會傳出去：${all.join('、')}。`) : null,
+  ].filter(Boolean);
 }
 
 function duplicate(trip) {
@@ -220,9 +274,7 @@ export async function openShared(data, { onlyLook = false } = {}) {
   try { trip = await decodeTrip(data, newId); } catch (error) { toast(error.message); return; }
   const twin = state.trips.some((t) => t.name === trip.name && t.startDate === trip.startDate);
   openSheet(trip.name, [
-    h('p', {}, `朋友傳來一趟旅程。${dateRange(trip)}，${trip.stops.length} 個景點${trip.stops.some((s) => s.note) ? '，含備註' : ''}。`),
-    routeMap(trip),
-    reading(trip),
+    ...arrived(trip),
     twin && !onlyLook ? h('p', { className: 'hint' }, '你已經有一趟同名、同一天出發的旅程。加入後會變成兩趟，不會蓋掉原本的。') : null,
     // iPhones never open a link in the app on the home screen, and that keeps its trips apart from Safari's.
     !onlyLook && onIPhone() && !installed() ? h('p', { className: 'hint' }, '主畫面已經有行程線的話，請在聊天裡複製這個連結，再到主畫面的行程線按「貼上朋友的連結」。') : null,
@@ -235,10 +287,18 @@ export async function openShared(data, { onlyLook = false } = {}) {
   ], onlyLook ? '看完了' : '不用了');
 }
 
+const isLong = (trip) => trip.stops.length > 12;
+// What a link says about its trip, for the friend and for whoever looks at it before sending.
+const arrived = (trip, open = !isLong(trip)) => [
+  h('p', {}, `朋友傳來一趟旅程。${dateRange(trip)}，${trip.stops.length} 個景點${trip.stops.some((s) => s.note) ? '，含備註' : ''}。`),
+  routeMap(trip),
+  reading(trip, open),
+];
+
 // The whole plan to read, day by day.
-const reading = (trip) => h('details', { className: 'extra', open: trip.stops.length <= 12 }, h('summary', {}, '每天的行程'), ...core.tripDays(trip).map((date, i) => {
+const reading = (trip, open) => h('details', { className: 'extra', open }, h('summary', {}, '每天的行程'), ...core.tripDays(trip).map((date, i) => {
   const stops = trip.stops.filter((s) => s.date === date);
-  return stops.length ? h('section', {}, h('h3', {}, `第 ${i + 1} 天 ${dayLabel(date)}`), h('ol', { className: 'reading' }, ...stops.map((s) => h('li', {}, h('time', {}, s.time), h('span', {}, h('strong', {}, s.name), s.note ? h('small', {}, ...linked(s.note)) : null))))) : null;
+  return stops.length ? h('section', {}, h('h3', {}, `第 ${i + 1} 天 ${dayLabel(date)}`), h('ol', { className: 'reading' }, ...stops.map((s) => h('li', {}, h('time', {}, s.time), h('span', {}, h('strong', {}, s.name), s.note ? h('small', {}, ...linked(s.note)) : null, s.url ? h('small', {}, ...linked(s.url)) : null))))) : null;
 }).filter(Boolean));
 
 // What others get has a drawing on its cover. The own photo takes its place only when someone asks for it here.

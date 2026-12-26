@@ -289,6 +289,12 @@ summary::before { content: ""; width: 7px; height: 7px; margin: 0 10px 2px 4px; 
 .reading span { min-width: 0; overflow-wrap: anywhere; }
 .reading small { display: block; color: var(--muted); font-size: 14px; white-space: pre-line; }
 .dots-map { height: 56dvh; margin-top: 12px; border-radius: 8px; overflow: hidden; background: var(--wash); isolation: isolate; }
+/* What a friend gets to see, set apart from what is said about it. */
+.friend { margin-top: 12px; padding: 14px 16px 16px; border: 1px solid var(--field); border-radius: 12px; }
+.friend h3 { font-size: 19px; font-weight: 700; line-height: 1.4; overflow-wrap: anywhere; }
+.friend ~ .actions .primary, .friend ~ .actions .outline { flex-basis: 130px; }
+.sheet .friend .route { margin-right: -16px; margin-left: -16px; padding: 0 16px; }
+.plain-text { overflow-wrap: anywhere; white-space: pre-line; }
 .pictures { display: grid; gap: 12px; margin-top: 12px; }
 .pictures img { width: 100%; border: 1px solid var(--rule); border-radius: 8px; }
 

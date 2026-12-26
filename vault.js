@@ -341,7 +341,7 @@ const sane = (value) => (typeof value === 'string' ? value.length <= 50000
   : !value || typeof value !== 'object' || (Object.keys(value).length <= 3000 && Object.values(value).every(sane)));
 
 // What a trip is made of, the way people count it, and what else can differ.
-const LISTS = { stops: '個景點', ideas: '個收藏', expenses: '筆花費', payments: '筆還款', bookings: '筆訂位', checklist: '項清單', people: '位旅伴', contacts: '位聯絡人', diary: '天日記' };
+export const LISTS = { stops: '個景點', ideas: '個收藏', expenses: '筆花費', payments: '筆還款', bookings: '筆訂位', checklist: '項清單', people: '位旅伴', contacts: '位聯絡人', diary: '天日記' };
 const OTHERS = { name: '名稱', startDate: '日期', endDate: '日期', budget: '預算', currency: '幣別', memo: '重要資訊', place: '目的地', cover: '封面', photo: '封面', theme: '顏色', by: '交通方式', rates: '匯率' };
 
 // How `to` differs from `from`, most important first. Both have to come from core, which puts the parts in order.
