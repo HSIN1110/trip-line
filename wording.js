@@ -3,38 +3,64 @@ import { shortDate, tripDays, weekday } from './core.js';
 import { spanText } from './day.js';
 import { linkify } from './formats.js';
 
-const DATE = /\d{4}[-/.]\d{1,2}[-/.]\d{1,2}/g;
+// Dates are no secret: 2027-04-01 is one, what stands in the middle of 859495-4-45 is not.
+const DATE = /^\d{4}([-/.])(?:0?[1-9]|1[0-2])\1(?:0?[1-9]|[12]\d|3[01])$/;
+const withoutDates = (words) => words.replace(/[a-z\d]+(?:[-/.][a-z\d]+)*/gi, (part) => (DATE.test(part) ? '' : part));
 const LONG_NUMBER = /\d(?:[ ()-]?\d){7,}/;
 // Also one written with a space or two around its dashes: 02 - 2345 - 6789.
 const PHONE = /(?:\+|\b0)\d(?:[ ().–-]{0,3}\d){6,}/;
-const LABEL = '(?:編號|代號|代碼|序號|票號|密碼|確認碼|驗證碼|門碼|鎖碼|暗號|訂單|護照|身分證|帳號|卡號|房號|booking|reference|confirmation|passw|passcode|PNR|\\bPIN\\b|\\bcode\\b|\\bID\\b)';
-// A label with any number behind it, however short: 密碼：12-34.
-const CODE = new RegExp(`${LABEL}[^\\n]*(?:\\d|[A-Za-z0-9](?:-?[A-Za-z0-9]){2,})`, 'i');
 // The name of a network is no secret, what stands behind it is: WiFi: cafe1234.
 const WIFI = /wi-?fi(?:[^\n]*\d|[^\S\n]*[:=是][^\S\n]*[a-z0-9]{3,})/i;
-// 訂位：AB12CD. A time or a number of people may stand there as well, so only what looks like a code counts.
-const BOOKED = '(?:訂位|訂房|訂票|預約|預訂|取票|報到|會員)';
-const PLAIN = '(?!\\d{1,2}(?:am|pm|pax)(?![a-z\\d]))';
-const BOOKING = new RegExp(`${BOOKED}[^\\S\\n]*(?:[:=是為][^\\S\\n]*)?${PLAIN}(?:(?=[a-z-]*\\d)(?=[\\d-]*[a-z])[a-z\\d-]{4,}|\\d(?:-?\\d){4,})|${BOOKED}[^\\S\\n]*[:=][^\\S\\n]*${PLAIN}[a-z\\d](?:-?[a-z\\d]){4,}`, 'i');
-// A word in capitals may be the name of a shop, but nobody can tell, and what is left out can be seen before sending.
-const CAPITALS = '(?:[A-ZＡ-Ｚ](?:-?[A-ZＡ-Ｚ]){4,}|[A-ZＡ-Ｚ]{2,}-[A-ZＡ-Ｚ]{2,})';
-const BOOKING_IN_CAPITALS = new RegExp(`${BOOKED}[^\\S\\n]*(?:[:=是為][^\\S\\n]*)?${CAPITALS}(?![A-Za-z])`);
-const [ABC, NUM] = ['A-Za-zＡ-Ｚａ-ｚ', '\\d０-９'];
-// The same on the next line: with letters and figures, in capitals, or a long number, but no date.
-const BOOKING_BELOW = new RegExp(`(^|[\\n，。；！？])[^\\n，。；！？]*${BOOKED}[^\\S\\n]*[：:=＝是為]?[^\\S\\n]*\\n\\s*(?!\\d{4}[-/.]\\d{1,2}[-/.]\\d)${PLAIN}(?:(?=[${ABC}-]*[${NUM}])(?=[${NUM}-]*[${ABC}])[${ABC}${NUM}-]{4,}|[${NUM}](?:-?[${NUM}]){4,}|${CAPITALS})(?![${ABC}${NUM}])[^\\S\\n]*[，。；！？]?`, 'g');
 // Without its beginning it is an address all the same: booking.example/order?pin=1
 const ADDRESS = /(?:^|[^a-z\d.-])(?:www\.|(?:[a-z\d-]+\.)+[a-z]{2,}[/?#])\S/i;
-// 訂房代碼： at the end of a line, and the code on the next one.
-const CODE_BELOW = new RegExp(`(^|[\\n，。；！？])[^\\n，。；！？]*${LABEL}[^\\S\\n]*[：:=＝是為]?[^\\S\\n]*\\n\\s*[^\\n]*[A-Za-z0-9Ａ-Ｚａ-ｚ０-９][^\\n]*`, 'gi');
-const isPrivate = (words) => {
-  const plain = words.normalize('NFKC').replace(DATE, '');
-  return LONG_NUMBER.test(plain) || PHONE.test(plain) || CODE.test(plain) || BOOKING.test(plain) || BOOKING_IN_CAPITALS.test(plain) || WIFI.test(plain) || ADDRESS.test(plain) || /\S@\S/.test(plain) || linkify(plain).some((part) => part.href);
-};
+
+// Behind these a time, a price or a number of people may stand as well, so there it takes something that looks like a code.
+const BOOKED = '(?:訂位|訂房|訂票|訂桌|訂餐|預約|預訂|預定|取票|取貨|兌換|報到|入住|會員|check-?in)';
+const LABEL = `(?:${BOOKED}(?:單?號碼?|碼|[^\\S\\n]*#)|編號|代號|代碼|序號|票號|密碼|確認碼|驗證碼|門碼|鎖碼|暗號|訂單|護照|身分證|帳號|卡號|房號|booking|reference|confirmation|passw|passcode|PNR|\\bPIN\\b|\\bcode\\b|\\bID\\b)`;
+// A label with any number behind it, however short: 密碼：12-34.
+const CODE = new RegExp(`${LABEL}[^\\n]*(?:\\d|[A-Za-z0-9](?:-?[A-Za-z0-9]){2,})`, 'i');
+const ABOUT = new RegExp(`${LABEL}|${BOOKED}`, 'i');
+// 10am, 9am-5pm, 12pax, three days with two nights, and a shop with a number in its name.
+const PLAIN = '(?!(?:\\d{1,4}(?:am|pm|pax)(?:-\\d{1,2}(?:am|pm))?|\\d{1,2}[dn]\\d{1,2}[dn]|7-eleven)(?![a-z\\d-]))';
+// Letters with figures, or five figures that are no price.
+const MIXED = `${PLAIN}(?:(?=[a-z-]*\\d)(?=[\\d-]*[a-z])[a-z\\d-]{4,}|\\d(?:-?\\d){4,}(?!-?\\d|\\s*[元円圓塊]))`;
+// A word in capitals may be the name of a shop, but nobody can tell, and what is left out can be seen before sending.
+const CAPITALS = '(?:(?=(?:-?[A-Z]){4})[A-Z]+(?:-[A-Z]+)+|[A-Z]{5,})(?![A-Za-z])';
+const LOOKS = [new RegExp(`(?:^|[^a-z\\d$¥-])${MIXED}`, 'i'), new RegExp(`(?:^|[^A-Za-z\\d-])${CAPITALS}`)];
+const OPENS = [new RegExp(`^[\\s#(「[:]*${MIXED}`, 'i'), new RegExp(`^[\\s#(「[:]*${CAPITALS}`)];
+// Six small letters say nothing by themselves, but they do right behind 訂位：
+const SMALL = new RegExp(`${BOOKED}[^a-zA-Z\\d]{0,4}[:=是為][^\\S\\n]*[a-z]{6}(?![A-Za-z])`);
+const isPrivate = (plain) => LONG_NUMBER.test(plain) || PHONE.test(plain) || CODE.test(plain) || WIFI.test(plain) || ADDRESS.test(plain) || SMALL.test(plain)
+  || (ABOUT.test(plain) && LOOKS.some((look) => look.test(plain))) || /\S@\S/.test(plain) || linkify(plain).some((part) => part.href);
+
+// The word comes last, so what it is about comes next: 訂房代碼： at the end of a line, and the code on the next one.
+const LABEL_LAST = new RegExp(`${LABEL}[\\s:=是為]*$`, 'i');
+const ABOUT_LAST = new RegExp(`(?:${LABEL}|${BOOKED})[\\s:=#(碼號單是為的了好囉喔]*$`, 'i');
+const END = /[，。；！？,;.!?\s]+$/;
+// Flights are numbered like bookings: 報到，搭 BR198.
+const FLIGHT = /航班|班機|起飛|降落|轉機|搭/;
 
 // A note without the parts that hold a phone number, an address on the web, or a code. What is left still reads well.
 export function publicNote(note) {
-  const parts = note.replace(/\r\n?/g, '\n').replace(CODE_BELOW, '$1').replace(BOOKING_BELOW, '$1').match(/[^，。；！？\n]+?(?:[，。；！？\n]+|[,;.!?] +|$)/g) ?? [];
-  return parts.filter((part) => !isPrivate(part)).join('').replace(/\s*\n\s*/g, '\n').trim().replace(/[，；,;]$/, '');
+  const parts = (note.replace(/\r\n?/g, '\n').match(/[^，。；！？\n]+?(?:[，。；！？\n]+|[,;.!?] +|$)/g) ?? []).map((text) => ({ text, plain: withoutDates(text.normalize('NFKC')) }));
+  const out = new Set(parts.filter(({ plain }) => isPrivate(plain)));
+  const onlyCode = ({ plain }) => OPENS.some((look) => { const [code] = plain.match(look) ?? []; return code && !/[^\s)」\]]/.test(plain.replace(END, '').slice(code.length)); });
+  parts.forEach((part, i) => {
+    const last = part.plain.replace(END, '');
+    const next = parts[i + 1];
+    // A code beside the word, in front of it or behind: AB1234，訂位. On a line of its own it has to stand alone.
+    const about = (other, between) => other && ABOUT.test(other.plain) && (!between.text.includes('\n') || onlyCode(part));
+    if (LOOKS.some((look) => look.test(part.plain)) && !FLIGHT.test(part.plain) && (about(parts[i - 1], parts[i - 1]) || about(next, part))) out.add(part);
+    if (!next || !ABOUT_LAST.test(last)) return;
+    const newLine = /\n\s*$/.test(part.text);
+    // After a label the whole line is about it, as soon as there is a letter or a figure in it.
+    const line = [];
+    if (newLine && LABEL_LAST.test(last)) for (const one of parts.slice(i + 1, i + 40)) { line.push(one); if (one.text.includes('\n')) break; }
+    const found = line.some(({ plain }) => /[a-z\d]/i.test(plain)) ? line
+      : onlyCode(next) || (newLine && OPENS.some((look) => look.test(next.plain))) ? [next] : [];
+    if (found.length) for (const one of [part, ...found]) out.add(one);
+  });
+  return parts.map((part) => (!out.has(part) ? part.text : part.text.includes('\n') ? '\n' : '')).join('').replace(/\s*\n\s*/g, '\n').trim().replace(/[，；,;]$/, '');
 }
 
 // The address of a booking usually has the booking behind a question mark, but not always. So no address goes to others

@@ -344,6 +344,7 @@ summary::before { content: ""; width: 7px; height: 7px; margin: 0 10px 2px 4px; 
 .persons summary { padding: 0; }
 .budget b > small, .split b > small { display: block; font: 400 13px/1.4 var(--text); text-align: right; }
 .budget .softs { margin-top: 18px; }
+.budget p + .soft { margin-top: 14px; }
 dialog .check { display: flex; align-items: center; gap: 12px; min-height: 44px; margin-top: 10px; color: var(--ink); }
 dialog .check input { flex: none; width: 24px; height: 24px; min-height: 0; margin: 0; accent-color: var(--action); }
 .own { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 0 12px; }

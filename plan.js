@@ -109,7 +109,8 @@ function daySummary(trip, date, stops, plan) {
   const times = plan.flatMap(({ arrive, leave }) => [arrive, leave]).filter((time) => time !== null);
   const ways = stops.slice(1).map((stop, i) => wayTo(trip, stops[i], stop)).filter(Boolean);
   const walked = ways.filter((way) => way.by === 'walk' && way.km).reduce((sum, way) => sum + way.km, 0);
-  const rides = ways.filter((way) => way.by !== 'walk').reduce((sum, way) => sum + way.minutes, 0);
+  const rides = ways.filter((way) => way.by !== 'walk');
+  const riding = rides.reduce((sum, way) => sum + way.minutes, 0);
   const spent = trip.expenses.filter((e) => e.date === date).reduce((sum, e) => sum + e.amount, 0);
   const done = stops.filter((s) => s.done).length;
   const part = (...text) => h('span', {}, ...text);
@@ -117,7 +118,7 @@ function daySummary(trip, date, stops, plan) {
     part(done ? `到了 ${done}／${stops.length} 站` : `${stops.length} 站`),
     times.length ? part(times.length > 1 ? `${clockText(Math.min(...times))}–${clockText(Math.max(...times))}` : clockText(times[0])) : null,
     walked ? part(`走路約 ${distanceText(walked)}`) : null,
-    rides ? part(`搭車約 ${spanText(rides)}`) : null,
+    riding ? part(`搭車${rides.every((way) => way.given) ? ' ' : '約 '}${spanText(riding)}`) : null, // minutes set by hand are no guess
     spent ? part(`花了 ${core.formatAmount(spent, trip.currency)}`) : null);
 }
 
