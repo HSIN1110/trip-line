@@ -65,7 +65,7 @@ export function stopUnits({ pen, look, style, trip, color, stops }) {
         height: style.note * 1.45, keep: n === 0 || n >= lines.length - 2 || Boolean(brief),
         draw: (ctx, y) => put(ctx, line, LEFT, y + style.note * 1.02, noteFont, look.muted),
       })),
-      ...(way ? [wayUnit({ pen, look, style, way })] : [])];
+      ...(way?.minutes ? [wayUnit({ pen, look, style, way })] : [])];
     units.at(-1).height += style.gap;
     units.at(-1).keep = false;
     return units;

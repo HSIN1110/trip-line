@@ -5,7 +5,7 @@ import { showMe, whereNow } from './map.js';
 import { diaryCard } from './memories.js';
 import { editExpense } from './money.js';
 import { freshWeather, knownWeather } from './online.js';
-import { MOVES, estimate, usualMove } from './routes.js';
+import { MOVES, estimate, faster, usualMove } from './routes.js';
 import { commitUndoable, route, withTrip } from './state.js';
 import { editStop, showStop } from './stops.js';
 import { clock, h, icon, outside, refocus, toast, today } from './ui.js';
@@ -24,21 +24,24 @@ function countdown(time) {
   return left <= 0 ? '時間到了' : `還有 ${spanText(left)}`;
 }
 
+const NEAR = .5; // km
 // From where the phone is, or else from the stop before.
 function wayThere(trip, stops, stop) {
   const here = whereNow();
-  if (here && stop.lat !== null) {
-    const by = stop.by ?? usualMove(trip, here, stop);
-    const way = estimate(here, stop, by);
-    return way && { ...way, by, here: true };
-  }
   const before = stops[stops.indexOf(stop) - 1];
-  return before ? wayTo(trip, before, stop) : null;
+  const whole = before ? wayTo(trip, before, stop) : null;
+  // At the stop before there is nothing to guess that is not known better: an express, or minutes written down by hand.
+  if (!here || stop.lat === null || (whole && before.lat !== null && core.distanceKm(here, before) < NEAR)) return whole;
+  const by = stop.by ?? usualMove(trip, here, stop);
+  const way = estimate(here, stop, by);
+  return way && { ...way, by, here: true };
 }
 
 function setOut(way, stop) {
-  if (!way) return null;
+  if (!way?.minutes) return null;
   const there = `${way.here ? '從你的位置' : '從上一站'}${way.by ? MOVES[way.by].label : ''}${way.given ? '' : '約'} ${spanText(way.minutes)}`;
+  // When to leave for an express or a plane is on the ticket.
+  if (way.loose) return h('p', {}, `${there}，${faster(way.km)}會更快`);
   if (!stop.time) return h('p', {}, there);
   const leave = toMinutes(stop.time) - way.minutes;
   const late = toMinutes(clock()) - leave;

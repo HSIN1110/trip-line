@@ -248,6 +248,8 @@ summary::before { content: ""; width: 7px; height: 7px; margin: 0 10px 2px 4px; 
 .leg .icon { width: 20px; height: 20px; }
 .leg small { font-size: 13px; }
 .leg a { display: inline-flex; align-items: center; min-height: 44px; color: var(--muted); }
+.leg .ticket { flex: 1 0 100%; margin-top: -8px; padding-left: 36px; font-size: 13px; text-align: left; }
+.leg b { font-weight: 600; text-decoration: underline; text-underline-offset: 4px; white-space: nowrap; }
 .stop:has(.leg) { padding-bottom: 8px; }
 .add { padding: 6px 16px 16px; }
 .add .primary { width: 100%; }
@@ -479,6 +481,7 @@ form > .quiet { margin-left: -12px; }
   .stop .note, .alert, .leg { grid-column: 2 / -1; }
   .stop:not(:last-child)::before { left: 13px; }
   .leg button { flex-wrap: wrap; gap: 0 8px; text-align: left; }
+  .leg .ticket { padding-left: 8px; }
 }
 
 @media (min-width: 700px) {

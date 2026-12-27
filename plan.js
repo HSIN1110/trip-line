@@ -5,7 +5,7 @@ import { drawMap, lookAt, mapNode, mapNote, showMe } from './map.js';
 import { diaryCard } from './memories.js';
 import { nowView, refreshSign, weatherLine } from './now.js';
 import { photoStrip } from './pictures.js';
-import { MOVES } from './routes.js';
+import { MOVES, faster } from './routes.js';
 import { shareDay } from './share.js';
 import { commitTrip, commitUndoable, go, newId, redraw, route, withTrip } from './state.js';
 import { changeWay, editStop, pickDay, showStop } from './stops.js';
@@ -94,7 +94,7 @@ function dayList(trip, date, stops, moving) {
     moving ? null : weatherLine(trip, date),
     troubled && !moving ? h('p', { className: 'troubled' }, icon('alert'), `${troubled} 站的時間要注意`) : null,
     shorter ? h('button', { id: 'shorter', className: 'tip', onclick: () => offerShorter(trip, stops, shorter) }, icon('shorter'), h('span', {}, `換個順序可以少走約 ${distanceText(shorter.from - shorter.to)}`), h('b', {}, '看看')) : null,
-    h('ol', { className: 'stops' }, ...stops.map((stop, i) => stopRow({ trip, stops, i, entry: plan[i], alerts: alerts[i], moving, arrange }))),
+    h('ol', { className: 'stops' }, ...stops.map((stop, i) => stopRow({ trip, stops, i, entry: plan[i], next: plan[i + 1], alerts: alerts[i], moving, arrange }))),
     h('div', { className: 'add' },
       stops.length ? null : h('p', { className: 'empty' }, '這天還沒有景點。直接輸入名稱，或在地圖上點位置。'),
       h('button', { id: 'add-stop', className: 'primary', onclick: () => editStop(trip, { date }) }, icon('plus'), '新增景點')),
@@ -103,14 +103,18 @@ function dayList(trip, date, stops, moving) {
 
 const distanceText = (km) => (km < 1 ? `${Math.max(50, Math.round(km * 20) * 50)} 公尺` : `${km < 10 ? km.toFixed(1) : Math.round(km)} 公里`);
 
+// The guess is one for ordinary trains, and the ticket knows better. On a shorter way that hardly matters, as long as it fits.
+const doubtful = (way, { fits }) => way.loose && (way.km > 100 || !fits);
+
 // The day at a glance: from when to when, how far, and what it cost so far.
 function daySummary(trip, date, stops, plan) {
   if (!stops.length) return h('p', { className: 'glance' }, `第 ${core.tripDays(trip).indexOf(date) + 1} 天，${dayLabel(date)}`);
   const times = plan.flatMap(({ arrive, leave }) => [arrive, leave]).filter((time) => time !== null);
-  const ways = stops.slice(1).map((stop, i) => wayTo(trip, stops[i], stop)).filter(Boolean);
-  const walked = ways.filter((way) => way.by === 'walk' && way.km).reduce((sum, way) => sum + way.km, 0);
-  const rides = ways.filter((way) => way.by !== 'walk');
-  const riding = rides.reduce((sum, way) => sum + way.minutes, 0);
+  const legs = plan.slice(1).map((next, i) => ({ way: wayTo(trip, stops[i], next.stop), next })).filter(({ way }) => way);
+  const [walks, rides] = [true, false].map((onFoot) => legs.filter(({ way }) => (way.by === 'walk') === onFoot));
+  const walked = walks.reduce((sum, { way }) => sum + (way.km ?? 0), 0);
+  // No sum when nobody knows a part of it.
+  const riding = rides.some(({ way, next }) => !way.minutes || doubtful(way, next)) ? 0 : rides.reduce((sum, { way }) => sum + way.minutes, 0);
   const spent = trip.expenses.filter((e) => e.date === date).reduce((sum, e) => sum + e.amount, 0);
   const done = stops.filter((s) => s.done).length;
   const part = (...text) => h('span', {}, ...text);
@@ -118,11 +122,11 @@ function daySummary(trip, date, stops, plan) {
     part(done ? `到了 ${done}／${stops.length} 站` : `${stops.length} 站`),
     times.length ? part(times.length > 1 ? `${clockText(Math.min(...times))}–${clockText(Math.max(...times))}` : clockText(times[0])) : null,
     walked ? part(`走路約 ${distanceText(walked)}`) : null,
-    riding ? part(`搭車${rides.every((way) => way.given) ? ' ' : '約 '}${spanText(riding)}`) : null, // minutes set by hand are no guess
+    riding ? part(`搭車${rides.every(({ way }) => way.given) ? ' ' : '約 '}${spanText(riding)}`) : null, // minutes set by hand are no guess
     spent ? part(`花了 ${core.formatAmount(spent, trip.currency)}`) : null);
 }
 
-function stopRow({ trip, stops, i, entry, alerts, moving, arrange }) {
+function stopRow({ trip, stops, i, entry, next, alerts, moving, arrange }) {
   const stop = stops[i];
   const { arrive, leave, guessed } = entry;
   const meta = [
@@ -145,17 +149,22 @@ function stopRow({ trip, stops, i, entry, alerts, moving, arrange }) {
     ...(moving ? [] : alerts.map((text) => h('p', { className: 'alert' }, icon('alert'), text))),
     moving || !stop.note ? null : h('p', { className: 'note', onclick: (event) => { if (!event.target.closest('a')) showStop(trip, stop); } }, ...linked(stop.note)),
     moving || !stop.photos ? null : photoStrip(stop.photos),
-    moving || !stops[i + 1] ? null : leg(trip, stop, stops[i + 1]));
+    moving || !next ? null : leg(trip, stop, next));
 }
 
-function leg(trip, from, to) {
+function leg(trip, from, next) {
+  const to = next.stop;
   const way = wayTo(trip, from, to);
   if (!way) return null;
   const name = way.by ? MOVES[way.by].label : '交通';
+  const time = way.minutes ? `${way.given ? '' : '約 '}${spanText(way.minutes)}` : '填交通時間';
+  const change = () => changeWay(trip, from, to);
   return h('div', { className: 'leg' },
-    h('button', { id: `way-${to.id}`, 'aria-label': `到 ${to.name}：${name}${way.given ? '' : '約'} ${spanText(way.minutes)}${way.km ? `，${distanceText(way.km)}` : ''}，點一下可以換交通方式`, onclick: () => changeWay(trip, from, to) },
-      way.by ? icon(way.by) : icon('clock'), h('span', {}, `${way.given ? '' : '約 '}${spanText(way.minutes)}`), way.km ? h('small', {}, distanceText(way.km)) : null),
-    from.lat === null || to.lat === null ? null : outside(directions(to, { from, by: way.by }), { 'aria-label': `看路線：${from.name} 到 ${to.name}，用 Google 地圖` }, '看路線'));
+    h('button', { id: `way-${to.id}`, 'aria-label': `到 ${to.name}：${name}${way.given ? ' ' : way.minutes ? '' : '，'}${time}${way.km ? `，${distanceText(way.km)}` : ''}，點一下可以換交通方式`, onclick: change },
+      way.by ? icon(way.by) : icon('clock'), h('span', {}, way.minutes ? time : h('b', {}, time)), way.km ? h('small', {}, distanceText(way.km)) : null),
+    from.lat === null || to.lat === null ? null : outside(directions(to, { from, by: way.by }), { 'aria-label': `看路線：${from.name} 到 ${to.name}，用 Google 地圖` }, '看路線'),
+    way.minutes && doubtful(way, next) && to.date >= today()
+      ? h('button', { id: `ticket-${to.id}`, className: 'ticket', onclick: change }, h('span', {}, `${faster(way.km)}？`, h('b', {}, '填實際時間'))) : null);
 }
 
 function ideaList(trip, ideas) {

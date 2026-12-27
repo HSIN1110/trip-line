@@ -26,10 +26,23 @@ function pace(by, km) {
 const EXTRA = { walk: 0, bike: 2, car: 5, transit: 8 }; // unlocking, parking, waiting
 const nicely = (minutes) => (minutes < 20 ? Math.max(1, Math.round(minutes)) : Math.round(minutes / 5) * 5);
 
-// `{ km, minutes }`, or null where a guess would be nonsense, such as 300 km on foot.
+// The guess for public transport is one for ordinary trains and buses. On a long way, or from one station or airport to
+// another, there may be an express, which takes half as long, a high-speed train, a third, or a plane: such a guess is `loose`.
+// Even further away hardly anyone goes without a plane, and across a border the clocks can differ as well.
+const LONG = 80;
+const BY_PLANE = 350;
+const STATION = /站|駅|機場|机场|空港|航廈|station|airport|terminal/i;
+const express = (from, to, straight) => straight > LONG || (straight > 20 && [from, to].every(({ name }) => STATION.test(name ?? '')));
+const abroad = (from, to) => Boolean(from.country && to.country) && from.country !== to.country;
+
+export const faster = (km) => (km > 100 ? '搭高鐵、快車或飛機' : '搭高鐵或快車');
+
+// `{ km, minutes, loose }`, with null for minutes nobody can tell, or null where all of it would be nonsense, such as 300 km
+// on foot.
 export function estimate(from, to, by) {
   const straight = distanceKm(from, to);
   if (!(by in MOVES) || straight > LIMITS[by]) return null;
   const km = straight * 1.25 + Math.min(3, straight * .1);
-  return { km, minutes: nicely(km / pace(by, km) * 60 + EXTRA[by]) };
+  if (by === 'transit' && straight > (abroad(from, to) ? LONG : BY_PLANE)) return { km, minutes: null, loose: true };
+  return { km, minutes: nicely(km / pace(by, km) * 60 + EXTRA[by]), loose: by === 'transit' && express(from, to, straight) };
 }

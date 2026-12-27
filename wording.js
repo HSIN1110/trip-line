@@ -104,8 +104,9 @@ function withoutCodes(kept) {
 // The name of a trip often holds its dates, written in every way, so there only what is called a code goes.
 export const publicTitle = (name = '') => withoutCodes(name).trim() || '旅程';
 
-// The same words as beside the stops in the app. `label` is the name of the way of moving.
-export const wayWords = (way, label) => `${way.by ? label : '路上'}${way.given ? ' ' : '約 '}${spanText(way.minutes)}`;
+// The same words as beside the stops in the app. `label` is the name of the way of moving. A guess that says little stays there,
+// where one can put it right.
+export const wayWords = (way, label) => (way.loose ? label : `${way.by ? label : '路上'}${way.given ? ' ' : '約 '}${spanText(way.minutes)}`);
 export const distanceText = (km) => (km < 1 ? `${Math.max(50, Math.round(km * 20) * 50)} 公尺` : `${km < 10 ? km.toFixed(1) : Math.round(km)} 公里`);
 
 // From when to when, or which days when some in between are left out.

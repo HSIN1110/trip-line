@@ -93,14 +93,15 @@ export function changeWay(trip, from, to) {
   const both = from.lat !== null && to.lat !== null;
   const label = (by) => {
     const guess = both ? estimate(from, to, by) : null;
-    return `${MOVES[by].label}${guess ? ` ${spanText(guess.minutes)}` : ''}`;
+    return `${MOVES[by].label}${guess?.minutes ? ` ${spanText(guess.minutes)}` : ''}`;
   };
   openForm({
     title: `到 ${to.name} 怎麼去`, submit: '儲存',
     body: [
       h('p', {}, `從 ${from.name} 出發。`),
       chips('交通方式', 'by', core.MOVES.map((by) => [by, label(by), by]), [way?.by ?? '']),
-      field('自己填幾分鐘（可不填）', 'ride', to.ride ?? '', { type: 'number', inputMode: 'numeric', min: 1, max: 1440, placeholder: way && !way.given ? `現在估 ${Math.round(way.minutes)} 分` : '' }),
+      field('自己填幾分鐘（可不填）', 'ride', to.ride ?? '', { type: 'number', inputMode: 'numeric', min: 1, max: 1440, placeholder: way?.minutes && !way.given ? `現在估 ${Math.round(way.minutes)} 分` : '' }),
+      both && estimate(from, to, 'transit')?.loose !== false ? h('p', { className: 'hint' }, '大眾運輸是照一般火車和客運估的。搭高鐵、快車或飛機會快很多，請自己填幾分鐘。') : null,
       both ? h('p', { className: 'near' }, outside(directions(to, { from, by: way?.by }), {}, '在 Google 地圖看路線和班次')) : null,
     ],
     save(data) {
@@ -268,12 +269,12 @@ export function editStop(trip, stop, { seek = false } = {}) {
     },
     remove: stop.id && { confirm: '確定刪除這個景點', run: () => commitUndoable(withTrip(without(trip, stop.id)), `已刪除「${stop.name}」`) },
   });
-  // How far away things are depends on what comes before.
   // A place kept for later has no time; what was typed waits here in case it gets a day after all.
   const { date } = input.form.elements;
   const askTime = () => { time.hidden = !date.value; };
   date.addEventListener('change', askTime);
   askTime();
+  // How far away things are depends on what comes before.
   input.form.addEventListener('change', ({ target }) => { if (found.length && ['date', 'time'].includes(target.name)) listFound(); });
   if (seek && navigator.onLine) find.click();
 }

@@ -5,16 +5,17 @@ import { estimate, usualMove } from './routes.js';
 const located = (spot) => spot.lat !== null && spot.lat !== undefined;
 export const point = ({ lat, lng }) => `${lat},${lng}`;
 
-// As written down by hand, or else estimated. Null when nobody can tell.
+// As written down by hand, or else estimated: then `minutes` is null when nobody can tell. Null altogether when it is not
+// even known from where to where.
 export function wayTo(trip, from, to) {
   const both = located(from) && located(to);
   const by = to.by ?? (both ? usualMove(trip, from, to) : null);
-  const way = both && by ? estimate(from, to, by) : null;
-  if (to.ride) return { ...way, by, minutes: to.ride, given: true };
-  return way && { ...way, by };
+  const way = both ? estimate(from, to, by) : null;
+  if (to.ride) return { ...way, by, minutes: to.ride, given: true, loose: false };
+  return both ? { minutes: null, ...way, by } : null;
 }
 
-export const planOf = (trip, stops) => dayPlan(stops, (from, to) => wayTo(trip, from, to)?.minutes ?? null);
+export const planOf = (trip, stops) => dayPlan(stops, (from, to) => wayTo(trip, from, to));
 
 const TRAVEL = { walk: 'walking', bike: 'bicycling', car: 'driving', transit: 'transit' };
 const googleMaps = (path, query) => `https://www.google.com/maps/${path}/?${new URLSearchParams({ api: '1', ...query })}`;
