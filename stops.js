@@ -143,9 +143,10 @@ export function editStop(trip, stop, { seek = false } = {}) {
   const clear = action('移除位置', () => setSpot(null, '還沒有地圖位置。'));
 
   function setSpot(next, message) {
+    // Far from where it was it may be another country.
+    if (!next || (spot && core.distanceKm(spot, next) > 50)) country = undefined;
     spot = next;
     found = [];
-    if (!next) country = undefined;
     namedFor = next ? input.value.trim() : '';
     status.textContent = message;
     clear.hidden = !next;

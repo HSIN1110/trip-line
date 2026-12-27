@@ -40,8 +40,9 @@ function editDiary(trip, date) {
 }
 
 const TAIWAN = { south: 21.8, north: 26.5, west: 118, east: 122.2 };
+// Kinmen and Matsu lie close to Xiamen and Fuzhou, so there it takes the trip to tell.
 const inTaiwan = ({ lat, lng }) => lat > TAIWAN.south && lat < TAIWAN.north && lng > TAIWAN.west && lng < TAIWAN.east;
-const countryOf = (trip, stop) => stop.country ?? (stop.lat !== null && inTaiwan(stop) ? 'TW' : trip.place?.country);
+const countryOf = (trip, stop) => stop.country ?? (stop.lat !== null && inTaiwan(stop) && !(trip.place?.country === 'CN' && stop.lng < 120) ? 'TW' : trip.place?.country);
 // Ticked off, or on a trip that is over: people do not tick every stop.
 const beenTo = (trip, stop) => stop.done || trip.endDate < today();
 

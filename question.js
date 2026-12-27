@@ -23,7 +23,40 @@ export function question(trip, wishes = '') {
 }
 
 const NUMBERS = '一二三四五六七八九十';
-const dayNumber = (text) => (/^\d+$/.test(text) ? Number(text) : text.length === 1 ? NUMBERS.indexOf(text) + 1 : text.startsWith('十') ? 10 + NUMBERS.indexOf(text[1]) + 1 : 0);
+function dayNumber(text) {
+  if (/^\d+$/.test(text)) return Number(text);
+  const [, tens, ten, ones] = text.match(/^([二三四五六七八九])?(十)?([一二三四五六七八九])?$/) ?? [];
+  const value = (char) => NUMBERS.indexOf(char) + 1;
+  return ten ? (tens ? value(tens) : 1) * 10 + (ones ? value(ones) : 0) : value(text);
+}
+
+// 下午 2:00 and 2:00 PM are 14:00; 下午 14:00 is that already. Of 2:00 - 4:00 PM only the end says so.
+const EARLY = /^(?:上午|早上|清晨|凌晨|a)/i;
+function hourOf(hours, half, end) {
+  const hour = Number(hours);
+  if (!half) return end && /^p/i.test(end.half) && hour < 12 && hour <= end.hour % 12 ? hour + 12 : hour;
+  if (EARLY.test(half)) return hour === 12 ? 0 : hour;
+  if (/^中午/.test(half)) return hour < 10 ? hour + 12 : hour;
+  if (/^晚上/.test(half) && hour === 12) return 0;
+  return hour < 12 ? hour + 12 : hour;
+}
+const HALF = '上午|早上|清晨|凌晨|中午|下午|傍晚|晚上';
+const LATIN = '[ap]\\.?m\\b\\.?';
+const TIMED = new RegExp(`(?:^|\\s)(?:(${HALF})\\s*)?([01]?\\d|2[0-3])[:：]([0-5]\\d)\\s*(${LATIN})?(?:\\s*[-–—~～至到]\\s*(?:${HALF})?\\s*(\\d{1,2})[:：]\\d{2}\\s*(${LATIN})?)?\\s*[:：,，、-]?\\s*(.+)$`, 'i');
+
+// 金閣寺（鹿苑寺）（景點，待90分）順路: of several brackets the one that says what kind of place it is, or how long one stays.
+const KIND = new RegExp(`^\\s*(?:${core.KINDS.join('|')})\\s*(?:[，,、/]|$)`);
+function readPlace(rest) {
+  const all = [...rest.matchAll(/[（(]([^（()）]*)[）)]/g)];
+  const about = all.find(([, inside]) => KIND.test(inside)) ?? all.find(([, inside]) => /待\s*\d/.test(inside));
+  if (about) return [rest.slice(0, about.index), about[1], rest.slice(about.index + about[0].length)];
+  return rest.match(/^([^（(]+)(?:[（(]([^）)]*)[）)])?(.*)$/s)?.slice(1) ?? [];
+}
+function stayOf(inside) {
+  const [, hours = 0, half, more] = inside.match(/(\d+(?:\.\d+)?)\s*個?(半)?\s*小時(半)?/) ?? [];
+  const [, minutes = 0] = inside.match(/(\d+)\s*分/) ?? [];
+  return Math.round(Number(hours) * 60 + (half || more ? 30 : 0) + Number(minutes));
+}
 
 // Forgiving about how the answer looks: bullets, bold marks, tables and extra words are all common.
 export function readAnswer(text, trip) {
@@ -34,17 +67,17 @@ export function readAnswer(text, trip) {
     const line = raw.replace(/[*_`#|]/g, ' ').replace(/^[\s\-•·‧>.]+/, '').trim();
     const day = line.match(/^(?:第\s*([\d一二三四五六七八九十]{1,3})\s*[天日]|day\s*(\d{1,2}))/i);
     if (day) { date = days[dayNumber(day[1] ?? day[2]) - 1] ?? null; if (!/\d{1,2}[:：]\d{2}/.test(line)) continue; }
-    const found = line.match(/(?:^|\s)([01]?\d|2[0-3])[:：]([0-5]\d)(?:\s*[-–—~～至到]\s*\d{1,2}[:：]\d{2})?\s*[:：,，、-]?\s*(.+)$/);
+    const found = line.match(TIMED);
     if (!found || !date) continue;
-    const [, hours, minutes, rest] = found;
-    const [, before, inside = '', after = ''] = rest.match(/^([^（(]+)(?:[（(]([^）)]*)[）)])?(.*)$/s) ?? [];
+    const [, half, hours, minutes, latin, endHour, endHalf, rest] = found;
+    const [before, inside = '', after = ''] = readPlace(rest);
+    const hour = hourOf(hours, half ?? latin, endHalf && { hour: Number(endHour), half: endHalf });
     const name = before?.trim().replace(/[：:，,。]+$/, '');
     if (!name) continue;
-    const span = inside.match(/(\d+(?:\.\d+)?)\s*(小時|分)/);
-    const stay = span ? Math.round(Number(span[1]) * (span[2] === '小時' ? 60 : 1)) : 0;
+    const stay = stayOf(inside);
     const kind = core.KINDS.find((k) => inside.includes(k));
-    const known = trip.stops.some((s) => s.date === date && s.name === name);
-    if (!known) stops.push({ date, time: `${hours.padStart(2, '0')}:${minutes}`, name: name.slice(0, 100), lat: null, lng: null, note: after.replace(/^[\s：:，,。、-]+/, '').trim().slice(0, 1000), ...(kind && kind !== '景點' && { kind }), ...(stay >= 1 && stay <= 1440 && { stay }) });
+    const known = trip.stops.some((s) => s.date === date && (s.name === name || s.name === `${name}（${inside}）` || s.name === `${name}(${inside})`));
+    if (!known) stops.push({ date, time: `${String(hour).padStart(2, '0')}:${minutes}`, name: name.slice(0, 100), lat: null, lng: null, note: after.replace(/^[\s：:，,。、-]+/, '').trim().slice(0, 1000), ...(kind && kind !== '景點' && { kind }), ...(stay >= 1 && stay <= 1440 && { stay }) });
     if (stops.length >= MOST) break;
   }
   return stops;

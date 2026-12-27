@@ -9,12 +9,20 @@ export const usualMove = (trip, from, to) => (distanceKm(from, to) <= 1.2 ? 'wal
 
 // Streets are longer than the straight line, by less the further one goes; and long ways are driven faster.
 const LIMITS = { walk: 40, bike: 150, car: 900, transit: 900 };
-const pace = {
-  walk: () => 4.5,
-  bike: () => 13,
-  car: (km) => (km < 8 ? 22 : km < 40 ? 40 : km < 150 ? 62 : 75),
-  transit: (km) => (km < 10 ? 18 : km < 40 ? 30 : km < 150 ? 55 : 90),
+// Kilometres and the speed on a way of that length; in between it rises evenly, or a longer way would seem to take less.
+const PACE = {
+  walk: [[0, 4.5]],
+  bike: [[0, 13]],
+  car: [[4, 22], [18, 40], [77, 62], [250, 75]],
+  transit: [[5, 18], [20, 30], [77, 55], [250, 90]],
 };
+function pace(by, km) {
+  const steps = PACE[by];
+  const next = steps.findIndex(([far]) => km < far);
+  if (next <= 0) return steps.at(next)[1];
+  const [[from, slow], [to, fast]] = [steps[next - 1], steps[next]];
+  return slow + (fast - slow) * (km - from) / (to - from);
+}
 const EXTRA = { walk: 0, bike: 2, car: 5, transit: 8 }; // unlocking, parking, waiting
 const nicely = (minutes) => (minutes < 20 ? Math.max(1, Math.round(minutes)) : Math.round(minutes / 5) * 5);
 
@@ -22,6 +30,6 @@ const nicely = (minutes) => (minutes < 20 ? Math.max(1, Math.round(minutes)) : M
 export function estimate(from, to, by) {
   const straight = distanceKm(from, to);
   if (!(by in MOVES) || straight > LIMITS[by]) return null;
-  const km = straight * (straight < 30 ? 1.35 : 1.25);
-  return { km, minutes: nicely(km / pace[by](km) * 60 + EXTRA[by]) };
+  const km = straight * 1.25 + Math.min(3, straight * .1);
+  return { km, minutes: nicely(km / pace(by, km) * 60 + EXTRA[by]) };
 }
