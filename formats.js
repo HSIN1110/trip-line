@@ -113,6 +113,9 @@ function trimmed(link) {
   return link.slice(0, end);
 }
 
+// What to dial. The (0) of +81 (0)75 is for calls within the country only, but Italy keeps it from abroad as well.
+export const toDial = (text) => text.replace(/^(\+(?!39)\d{1,3}[\s-]*)\(0\)/, '$1').replace(/[^\d+]/g, '');
+
 // Splits a note into plain text, web links and phone numbers.
 export function linkify(text) {
   const parts = [];
@@ -124,7 +127,7 @@ export function linkify(text) {
     const link = web ? trimmed(found) : number();
     const digits = link.replace(/\D/g, '').length;
     if (web || (digits >= 9 && digits <= 15)) {
-      parts.push(text.slice(last, index), { text: link, href: web ? link : `tel:${link.replace(/[^\d+]/g, '')}` });
+      parts.push(text.slice(last, index), { text: link, href: web ? link : `tel:${toDial(link)}` });
       last = index + link.length;
     }
   }

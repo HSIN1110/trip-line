@@ -1,5 +1,6 @@
 // Bookings: what each kind is asked for, the order they come up in, and what is worth pointing out. Nothing here touches the page.
 import { addDays, tripDays, tripPhase } from './core.js';
+import { toDial } from './formats.js';
 
 // A `way` leads from one place to another, a `stay` lasts from one day to another, everything else happens once.
 // Where there is no `from`, `to` is simply the address.
@@ -58,6 +59,6 @@ export function bookingProblem({ kind, title, date, time, endDate, endTime, url 
 // The number alone: a phone would dial the digits of an extension as well.
 export function dialable(text) {
   const [number] = text.normalize('NFKC').match(/\+?\d[\d\s().-]*/) ?? [''];
-  const digits = number.replace(/[^\d+]/g, '');
+  const digits = toDial(number);
   return digits.length > 2 ? digits : null;
 }
