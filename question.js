@@ -1,14 +1,15 @@
 // The question for whichever AI someone uses, and reading its answer. No page, no network.
 import * as core from './core.js';
+import { publicName, publicTitle } from './wording.js';
 
 const MOST = 200;
 
 export function question(trip, wishes = '') {
   const days = core.tripDays(trip);
-  const planned = days.flatMap((date, i) => trip.stops.filter((s) => s.date === date).map((s) => `第${i + 1}天 ${[s.time, s.name].filter(Boolean).join(' ')}`));
-  const ideas = (trip.ideas ?? []).map((idea) => idea.name);
+  const planned = days.flatMap((date, i) => trip.stops.filter((s) => s.date === date).map((s) => `第${i + 1}天 ${[s.time, publicName(s.name, s.kind)].filter(Boolean).join(' ')}`));
+  const ideas = (trip.ideas ?? []).map((idea) => publicName(idea.name, idea.kind));
   return [
-    `請幫我排「${trip.name}」的行程。`,
+    `請幫我排「${publicTitle(trip.name)}」的行程。`,
     trip.place ? `目的地：${trip.place.name}` : '',
     `日期：${trip.startDate} 到 ${trip.endDate}，共 ${days.length} 天`,
     trip.budget ? `總預算：${core.formatAmount(trip.budget, trip.currency)}` : '',
@@ -108,7 +109,8 @@ export function readAnswer(text, trip) {
     if (!name) continue;
     const kind = core.KINDS.find((k) => inside.includes(k));
     const stay = stayOf(inside) || (kind === '住宿' ? 0 : spanOf(hour * 60 + Number(minutes), endWord ?? endHalf, endHour, endMinutes));
-    const known = trip.stops.some((s) => s.date === date && (s.name === name || s.name === `${name}（${inside}）` || s.name === `${name}(${inside})`));
+    // The question gave the names without their codes, so that is how they come back.
+    const known = trip.stops.some((s) => s.date === date && [s.name, publicName(s.name, s.kind)].some((own) => own === name || own === `${name}（${inside}）` || own === `${name}(${inside})`));
     if (!known) stops.push({ date, time: `${String(hour).padStart(2, '0')}:${minutes}`, name: name.slice(0, 100), lat: null, lng: null, note: after.replace(/^[\s：:，,。、-]+/, '').trim().slice(0, 1000), ...(kind && kind !== '景點' && { kind }), ...(stay >= 1 && stay <= 1440 && { stay }) });
     if (stops.length >= MOST) break;
   }

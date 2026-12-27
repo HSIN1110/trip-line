@@ -60,11 +60,11 @@ function shareSheet(trip, { day = false, whole = trip, notes = false } = {}) {
     const { ready, data } = which();
     const text = ready ?? await data;
     const url = text && shareUrl(text, kind);
-    if (url && url.length <= LONGEST) { send({ title: trip.name, url, copied: onlyHere ? '已複製，但現在只有這台電腦打得開。放上網之後，朋友才點得開。' : undefined }); return; }
+    if (url && url.length <= LONGEST) { send({ title: chosen().plan.name, url, copied: onlyHere ? '已複製，但現在只有這台電腦打得開。放上網之後，朋友才點得開。' : undefined }); return; }
     $dialog.close();
     toast(NO_LINK);
   };
-  const withText = () => send({ title: trip.name, text: tripText(publicTrip(trip)) });
+  const withText = () => send({ title: chosen().plan.name, text: tripText(publicTrip(trip)) });
   const look = h('button', { type: 'button', className: 'soft', onclick: async () => {
     const shown = chosen(); // and this one is sent, whatever is ticked by then
     const text = await shown.data;

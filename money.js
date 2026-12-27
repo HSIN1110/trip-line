@@ -8,7 +8,7 @@ import { expensesCsv, expensesXlsx } from './report.js';
 import { saveBlob, saveFile, send } from './send.js';
 import { commitTrip, commitUndoable, newId, redraw, withTrip } from './state.js';
 import { $dialog, AMOUNT_HELP, chips, colorAt, dayLabel, dayOptions, field, h, icon, menu, openForm, openSheet, outside, select, toast, today } from './ui.js';
-import { fileName } from './wording.js';
+import { fileName, publicTitle } from './wording.js';
 
 const NEARLY = .8;
 const unit = (currency) => 10 ** core.DECIMALS[currency];
@@ -106,7 +106,7 @@ function splitSection(trip, money) {
       h('b', {}, money(p.share), h('small', {}, `先付了 ${money(p.paid)}`)))))) : null,
     h('div', { className: 'softs' },
       h('button', { id: 'people', className: 'soft', onclick: () => editPeople(trip) }, '編輯同行的人'),
-      transfers.length ? h('button', { className: 'soft', onclick: () => send({ title: `${trip.name} 分帳`, text: settlementText(trip) }) }, '傳給大家') : null));
+      transfers.length ? h('button', { className: 'soft', onclick: () => send({ title: `${publicTitle(trip.name)} 分帳`, text: settlementText({ ...trip, name: publicTitle(trip.name) }) }) }, '傳給大家') : null));
 }
 
 // All of it, or only a part.

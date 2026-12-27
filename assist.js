@@ -6,6 +6,7 @@ import { question, readAnswer } from './question.js';
 import { send } from './send.js';
 import { commitUndoable, go, newId, route, withTrip } from './state.js';
 import { $dialog, dayLabel, h, openForm, openSheet, toast } from './ui.js';
+import { publicTitle } from './wording.js';
 
 export function askAssistant(trip) {
   const wishes = h('textarea', { name: 'wishes', rows: 2, maxLength: 500, placeholder: '例如：帶長輩、不要太趕、想吃海鮮' });
@@ -15,7 +16,7 @@ export function askAssistant(trip) {
     body: [
       h('p', {}, '用你平常在用的 AI，例如 ChatGPT、Gemini 或 Claude。這裡不會送出任何資料，也不用付費。'),
       h('label', {}, '一、有什麼需求（可不填）', wishes),
-      h('div', { className: 'softs' }, h('button', { type: 'button', className: 'soft', onclick: () => send({ title: `${trip.name} 行程`, text: question(trip, wishes.value), copied: '問題已複製，到 AI 那邊貼上送出。', keep: true }) }, '二、複製問題，拿去問 AI')),
+      h('div', { className: 'softs' }, h('button', { type: 'button', className: 'soft', onclick: () => send({ title: `${publicTitle(trip.name)} 行程`, text: question(trip, wishes.value), copied: '問題已複製，到 AI 那邊貼上送出。', keep: true }) }, '二、複製問題，拿去問 AI')),
       h('label', {}, '三、把 AI 的回答貼回來', answer),
     ],
     save({ answer: text }) {

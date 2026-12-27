@@ -73,7 +73,7 @@ const isPublic = (url) => url && !/[?#@]/.test(url);
 // The trip as others get it: without notes and addresses, or with what of them is not private. Names lose the phone
 // numbers and addresses somebody put there, as they do in the pictures.
 export const publicTrip = (trip, { notes = false } = {}) => ({
-  ...trip, stops: trip.stops.map(({ url, ...stop }) => ({ ...stop, name: publicName(stop.name, stop.kind), note: notes ? publicNote(stop.note) : '', ...(notes && isPublic(url) && { url }) })),
+  ...trip, name: publicTitle(trip.name), stops: trip.stops.map(({ url, ...stop }) => ({ ...stop, name: publicName(stop.name, stop.kind), note: notes ? publicNote(stop.note) : '', ...(notes && isPublic(url) && { url }) })),
 });
 
 // A mail address, one on the web without its beginning, a date (which stays), and any long number.
@@ -93,10 +93,16 @@ const CODES_IN_NAMES = [
 ];
 export function publicName(name, kind = '景點') {
   const kept = linkify(name).filter((part) => !part.href).join('').replace(IN_NAMES, (part) => (DATE.test(part) ? part : '')).replace(/[（(]\s*[)）]/g, '');
-  const rest = CODES_IN_NAMES.reduce((words, codes) => words.replace(codes, (part) => (DATE.test(part.match(/\d[\d./-]*$/)?.[0] ?? '') ? part : '')), kept);
-  const tidy = rest === kept ? kept : rest.replace(/[（(]\s*[)）]/g, '').replace(/\s+(?=[，,、；;。)）])/g, '').replace(/[\s:：,，、/／-]+$/, '');
-  return tidy.replace(/\s+/g, ' ').trim() || kind;
+  return withoutCodes(kept).replace(/\s+/g, ' ').trim() || kind;
 }
+
+function withoutCodes(kept) {
+  const rest = CODES_IN_NAMES.reduce((words, codes) => words.replace(codes, (part) => (DATE.test(part.match(/\d[\d./-]*$/)?.[0] ?? '') ? part : '')), kept);
+  return rest === kept ? kept : rest.replace(/[（(]\s*[)）]/g, '').replace(/\s+(?=[，,、；;。)）])/g, '').replace(/[\s:：,，、/／-]+$/, '');
+}
+
+// The name of a trip often holds its dates, written in every way, so there only what is called a code goes.
+export const publicTitle = (name = '') => withoutCodes(name).trim() || '旅程';
 
 // The same words as beside the stops in the app. `label` is the name of the way of moving.
 export const wayWords = (way, label) => `${way.by ? label : '路上'}${way.given ? ' ' : '約 '}${spanText(way.minutes)}`;
