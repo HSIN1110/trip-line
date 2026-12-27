@@ -4,7 +4,7 @@ import * as core from './core.js';
 import { spanText } from './day.js';
 import { question, readAnswer } from './question.js';
 import { send } from './send.js';
-import { commitUndoable, newId, withTrip } from './state.js';
+import { commitUndoable, go, newId, route, withTrip } from './state.js';
 import { $dialog, dayLabel, h, openForm, openSheet, toast } from './ui.js';
 
 export function askAssistant(trip) {
@@ -36,7 +36,10 @@ function preview(trip, stops) {
       $dialog.close();
       const next = { ...trip, stops: stops.map((s) => ({ ...s, id: newId() })).reduce(core.saveStop, trip.stops) };
       const error = commitUndoable(withTrip(next), `已加入 ${stops.length} 個景點`);
-      if (error) toast(error);
+      if (error) { toast(error); return; }
+      // To where something new can be seen, unless that is so already.
+      const { date, ideas } = route();
+      go(next, !ideas && days.includes(date) ? date : days[0], 'plan');
     } }, '加進行程')),
   ], '不用了');
 }

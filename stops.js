@@ -8,7 +8,7 @@ import { photoField, photoStrip } from './pictures.js';
 import { setDone } from './now.js';
 import { searchPlaces } from './places.js';
 import { MOVES, estimate } from './routes.js';
-import { commitTrip, commitUndoable, newId, withTrip } from './state.js';
+import { commitTrip, commitUndoable, go, newId, route, withTrip } from './state.js';
 import { $dialog, chips, dayLabel, dayOptions, field, h, icon, linked, menu, openForm, openSheet, outside, select, toast } from './ui.js';
 import { directions, searchNear, wayTo } from './ways.js';
 import { distanceText } from './wording.js';
@@ -263,13 +263,25 @@ export function editStop(trip, stop, { seek = false } = {}) {
         ...(data.open && { open: data.open.slice(0, 5) }), ...(data.close && { close: data.close.slice(0, 5) }), ...(shut.length && { shut }),
         ...(address && { url: address }), ...(spot && country && { country }),
       };
-      return commitTrip(put(trip, stop, place, data.date, data.time.slice(0, 5), photos.ids()));
+      return saveAndShow(put(trip, stop, place, data.date, data.time.slice(0, 5), photos.ids()), stop, title, data.date);
     },
     remove: stop.id && { confirm: '確定刪除這個景點', run: () => commitUndoable(withTrip(without(trip, stop.id)), `已刪除「${stop.name}」`) },
   });
   // How far away things are depends on what comes before.
   input.form.addEventListener('change', ({ target }) => { if (found.length && ['date', 'time'].includes(target.name)) listFound(); });
   if (seek && navigator.onLine) find.click();
+}
+
+// Saves the trip with a stop from the form. What lands on another day than the one that is open would seem to be lost: a new
+// stop is shown where it is now, and one that was moved away says where it went, as people put several in order that way.
+function saveAndShow(next, old, name, date) {
+  const { date: open, ideas } = route();
+  if (date === (old.id ? old.date ?? '' : ideas ? '' : open)) return commitTrip(next);
+  const words = old.id ? (date ? (old.date ? `「${name}」換到 ${dayLabel(date)}` : `已排到 ${dayLabel(date)}`) : `「${name}」放到收藏了`)
+    : date ? `已加到 ${dayLabel(date)}` : '已放到收藏';
+  const error = commitUndoable(withTrip(next), words);
+  if (!error && !old.id) go(next, date || 'ideas', 'plan');
+  return error;
 }
 
 function without({ ideas, ...trip }, id) {
