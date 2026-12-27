@@ -13,19 +13,27 @@ export function spanText(minutes) {
 
 // For every stop of a day: how long the way there takes, when one arrives and leaves, and how much time is to spare.
 // `ride` gives minutes from one stop to the next, or null when nobody knows. An arrival is only guessed when the stop
-// before says how long one stays there.
+// before says how long one stays there. Behind a stop without a time `left` still holds the soonest one can have left it:
+// what comes after cannot be earlier than that, provided any minutes are known at all since the last time on the clock.
 export function dayPlan(stops, ride) {
   let left = null;
   let sure = false;
+  let vague = false;
+  let since = false;
   return stops.map((stop, i) => {
     const way = i ? stop.ride ?? ride(stops[i - 1], stop) : null;
     const soonest = left === null ? null : left + (way ?? 0);
     const planned = stop.time ? toMinutes(stop.time) : null;
     const arrive = planned ?? (sure && way !== null ? Math.round(soonest) : null);
-    const spare = planned === null || soonest === null ? null : Math.floor(planned - soonest);
-    left = arrive === null ? null : Math.max(arrive, spare < 0 ? soonest : 0) + (stop.stay ?? 0);
+    const staying = i > 0 && stops[i - 1].stay !== undefined;
+    const counted = since || staying || way !== null;
+    const spare = planned === null || soonest === null || (vague && !counted) ? null : Math.floor(planned - soonest);
+    if (arrive !== null) left = Math.max(arrive, spare < 0 ? soonest : 0) + (stop.stay ?? 0);
+    else if (soonest !== null) left = soonest + (stop.stay ?? 0);
     sure = arrive !== null && stop.stay !== undefined;
-    return { stop, way, arrive, guessed: planned === null, leave: sure ? Math.round(left) : null, spare, staying: i > 0 && stops[i - 1].stay !== undefined };
+    vague = arrive === null;
+    since = planned === null && counted;
+    return { stop, way, arrive, guessed: planned === null, leave: sure ? Math.round(left) : null, spare, staying, counted };
   });
 }
 
@@ -49,10 +57,10 @@ function openingDate(stop, arrive) {
 }
 
 // What to know before setting out, in the words shown beside the stop.
-export function stopAlerts({ stop, way, arrive, spare, staying }) {
+export function stopAlerts({ stop, way, arrive, spare, staying, counted }) {
   const alerts = [];
-  if (spare !== null && spare < 0) alerts.push(way === null && !staying ? '排在上一站之前的時間' : `趕不上，最快 ${clockText(arrive - spare)} 才會到`);
-  else if (spare === 0 && way === null && !staying) alerts.push('和上一站同一個時間');
+  if (spare !== null && spare < 0) alerts.push(!counted ? '排在上一站之前的時間' : `趕不上，最快 ${clockText(arrive - spare)} 才會到`);
+  else if (spare === 0 && !counted) alerts.push('和上一站同一個時間');
   else if (spare !== null && spare < 10 && way !== null && (staying || spare < 5)) alerts.push(spare ? `有點趕，路上只多 ${spare} 分` : '時間剛剛好，路上不能耽擱');
   const day = weekday(openingDate(stop, arrive));
   if (stop.shut?.includes('日一二三四五六'.indexOf(day))) alerts.push(`星期${day}公休`);
