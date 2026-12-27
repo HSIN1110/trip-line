@@ -4,7 +4,7 @@ import { COUNTRIES } from './countries.js';
 import { dotsMap } from './map.js';
 import { photoField, photoStrip } from './pictures.js';
 import { commitTrip, state } from './state.js';
-import { $dialog, dateRange, dayLabel, h, icon, openForm, openSheet, today } from './ui.js';
+import { dateRange, dayLabel, h, icon, openForm, openSheet, today } from './ui.js';
 import { wayTo } from './ways.js';
 
 const pageOf = (trip, date) => trip.diary?.find((page) => page.date === date);
@@ -91,6 +91,5 @@ export function footprintCard() {
       const map = dotsMap(places);
       openSheet('旅遊足跡', [h('p', {}, '按過「到了」的景點，和已經結束的旅程，都會出現在這裡。'), map.node]);
       map.draw();
-      $dialog.addEventListener('close', map.remove, { once: true });
     } }, icon('map'), '打開足跡地圖'));
 }

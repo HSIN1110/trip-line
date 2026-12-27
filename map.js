@@ -21,6 +21,15 @@ function newMap(node, options = {}) {
 }
 // Leaflet ends a zoom a quarter of a second later, whether or not the map is still there.
 function dropMap(map) { if (map) { map._animatingZoom = false; map.remove(); } }
+// Once the dialog with this node in it has closed. That news comes late, when the next form can already be open.
+function whenClosed(node, run) {
+  const closed = () => {
+    if ($dialog.open && node.isConnected) return;
+    $dialog.removeEventListener('close', closed);
+    run();
+  };
+  $dialog.addEventListener('close', closed);
+}
 const pinIcon = (text) => L.divIcon({ className: 'pin', html: text, iconSize: [32, 32] });
 const located = (stop) => stop.lat !== null;
 const at = ({ lat, lng }) => [lat, lng];
@@ -109,7 +118,7 @@ export function spotMap({ onMove, onChoose }) {
     own = newMap(node, { attributionControl: true });
     pins = L.layerGroup().addTo(own);
     own.on('click', ({ latlng }) => { const { lat, lng } = latlng.wrap(); onMove({ lat, lng }); });
-    $dialog.addEventListener('close', () => { dropMap(own); own = null; }, { once: true });
+    whenClosed(node, () => { dropMap(own); own = null; });
   };
   return {
     node,
@@ -166,14 +175,13 @@ addEventListener('offline', showConnection);
 // Every place at once, as dots.
 export function dotsMap(places) {
   const node = h('div', { className: 'dots-map' });
-  let own = null;
   return {
     node,
     draw() {
-      own = newMap(node);
+      const own = newMap(node);
+      whenClosed(node, () => dropMap(own));
       own.fitBounds(places.map(at), { padding: [24, 24], maxZoom: 12 });
       for (const place of places) L.circleMarker(at(place), { radius: 7, color: '#fff', weight: 2, fillColor: '#ac3818', fillOpacity: 1 }).bindTooltip(document.createTextNode(`${place.name}（${place.trip}）`)).addTo(own);
     },
-    remove() { dropMap(own); own = null; },
   };
 }
