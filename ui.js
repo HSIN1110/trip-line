@@ -70,9 +70,15 @@ export function hideToast() {
   clearTimeout(toastTimer);
   $toast.replaceChildren();
 }
+// An open dialog covers the whole page, so what is said meanwhile has to stand inside it to be seen and tapped.
+function toFront() {
+  const place = $dialog.open ? $dialog : document.body;
+  if ($toast.parentNode !== place) place.append($toast);
+}
 // Without a time it stays until something replaces it.
 export function toast(message, action = null, ms = action ? 7000 : 4000) {
   hideToast();
+  toFront();
   $toast.append(h('span', {}, message), ...(action ? [h('button', { type: 'button', onclick: () => { hideToast(); action.run(); } }, action.label)] : []));
   if (ms) toastTimer = setTimeout(hideToast, ms);
 }
@@ -137,6 +143,7 @@ let opener = '';
 // What to do when the open form is left without a word: saving and cancelling take it back first.
 let onLeaving = null;
 $dialog.addEventListener('close', () => {
+  toFront();
   if ($dialog.open) return; // The news of an earlier one, while the next is already open.
   const leave = onLeaving;
   onLeaving = null;
@@ -154,7 +161,7 @@ function show(title, kind, ...content) {
   // Only on sheets: VoiceOver cannot open the date fields inside an element that answers taps itself.
   $dialog.onclick = kind === 'sheet' ? closeBeside : null;
   covered = null;
-  $dialog.replaceChildren(...content);
+  $dialog.replaceChildren(...content, ...($toast.parentNode === $dialog ? [$toast] : []));
   // Moving from one sheet to the next keeps the dialog open, so nothing slips in between.
   if (!$dialog.open) $dialog.showModal();
   else $dialog.querySelector('[autofocus]')?.focus();

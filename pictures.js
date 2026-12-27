@@ -1,6 +1,6 @@
 // Photos inside forms and pages: adding them, showing them small, and one at full size.
 import { addPhoto, onPhotos, photoUrl } from './photos.js';
-import { h, icon, toast } from './ui.js';
+import { h, icon } from './ui.js';
 
 const MOST = 6;
 
@@ -41,7 +41,8 @@ export function photoField(start, label, most = MOST) {
   const picker = h('input', { type: 'file', accept: 'image/*', multiple: most > 1, className: 'sr', 'aria-label': label });
   const add = h('label', { className: 'soft shot-add' }, icon('camera'), h('span', {}, label), picker);
   const status = h('p', { className: 'hint', hidden: true }, '正在放進照片，請等一下。');
-  const node = h('div', { className: 'photos' }, strip, add, status);
+  const problem = h('p', { className: 'problem', role: 'alert' });
+  const node = h('div', { className: 'photos' }, strip, add, status, problem);
   const draw = () => {
     strip.replaceChildren(...ids.map((id, i) => h('span', {}, small(id, i), h('button', { type: 'button', className: 'shot-off', 'aria-label': `拿掉第 ${i + 1} 張照片`, onclick: () => { ids = ids.filter((other) => other !== id); draw(); } }, icon('plus')))));
     add.hidden = ids.length >= most;
@@ -52,10 +53,11 @@ export function photoField(start, label, most = MOST) {
     const files = [...picker.files].slice(0, Math.max(0, most - ids.length - coming));
     picker.value = '';
     coming += files.length;
+    problem.textContent = '';
     draw();
     for (const file of files) {
       // Another one may be taken off meanwhile, so the list is only looked up once the photo is here.
-      try { const id = await addPhoto(file); ids = [...ids, id]; } catch (error) { toast(error.message); }
+      try { const id = await addPhoto(file); ids = [...ids, id]; } catch (error) { problem.textContent = error.message; }
       coming -= 1;
       draw();
     }

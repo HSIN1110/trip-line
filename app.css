@@ -400,8 +400,8 @@ dialog select { padding-right: 4px; }
 .sheet .actions .quiet:only-child { margin-left: -12px; }
 .sheet .actions:last-child { margin-top: 12px; }
 form > .quiet { margin-left: -12px; }
-.error { margin-top: 14px; color: var(--danger); scroll-margin-bottom: 96px; }
-.error:empty, .hint:empty { display: none; }
+:is(.error, .problem) { margin-top: 14px; color: var(--danger); scroll-margin-bottom: 96px; }
+.error:empty, .problem:empty, .hint:empty { display: none; }
 .hint { margin-top: 6px; color: var(--muted); }
 .place { margin-top: 10px; font-size: 14px; }
 .place .warning { display: block; margin-top: 8px; }
@@ -433,6 +433,7 @@ form > .quiet { margin-left: -12px; }
 .chips :focus-visible + span { outline: 3px solid var(--action); outline-offset: 2px; }
 .menu { margin-top: 12px; border-top: 1px solid var(--rule); }
 .menu button { display: grid; width: 100%; padding: 12px 4px; border-bottom: 1px solid var(--rule); border-radius: 0; text-align: left; }
+.menu :is(strong, span) { overflow-wrap: anywhere; }
 .menu span, .when, .near { color: var(--muted); font-size: 14px; }
 .sheet .note { margin-top: 10px; }
 .sheet .primary, .sheet .outline { flex: 1; min-height: 48px; }
@@ -440,6 +441,9 @@ form > .quiet { margin-left: -12px; }
 .near a { display: inline-flex; align-items: center; min-height: 44px; color: var(--ink); }
 .sheet .route { margin: 20px -16px 0; padding: 0 16px; }
 #toast { position: fixed; z-index: 2000; right: 16px; bottom: max(16px, env(safe-area-inset-bottom)); left: 16px; display: flex; align-items: center; justify-content: space-between; gap: 16px; max-width: 480px; margin: auto; padding: 12px 16px; border-radius: 8px; background: var(--ink); color: var(--paper); box-shadow: 0 6px 24px rgb(6 30 34 / .3); }
+#toast span { min-width: 0; overflow-wrap: anywhere; }
+/* Above a form or a sheet, whose buttons are at the bottom. */
+#dialog #toast { top: max(16px, env(safe-area-inset-top)); bottom: auto; margin: 0 auto; }
 /* Out of sight but still there: screen readers miss the first message of a region that has only just appeared. */
 #toast:empty, .map-note:empty { padding: 0; box-shadow: none; }
 #toast button { flex: none; margin: -10px -8px -10px 0; padding: 0 8px; font-weight: 700; text-decoration: underline; text-underline-offset: 5px; }
