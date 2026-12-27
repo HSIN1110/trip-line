@@ -78,9 +78,24 @@ export const publicTrip = (trip, { notes = false } = {}) => ({
 
 // A mail address, one on the web without its beginning, a date (which stays), and any long number.
 const IN_NAMES = new RegExp(`[\\w.+-]+@[\\w-]+\\.[\\w.-]+|(?:\\bwww\\.|\\b(?:[A-Za-z\\d-]+\\.)+[a-z]{2,}[/?#])[\\x21-\\x7e]*|\\b\\d{4}([-/.])\\d{1,2}\\1\\d{1,2}\\b(?![ ()-]?\\d)|${PHONE.source}|${LONG_NUMBER.source}`, 'g');
+// A code right behind the word for it goes together with that word: 旅館 訂位代號 AB12CD. Where such a word is only part of
+// the name (密碼咖啡, 預約制) nothing like a code follows it at once.
+const SIGN = 'A-Za-z\\d０-９Ａ-Ｚａ-ｚ';
+const BEHIND = '[\\s:：=＝是為为は#＃]*';
+const HAS_FIGURE = `(?=[A-Za-zＡ-Ｚａ-ｚ-]*[\\d０-９])`;
+const KEYS = '(?:密碼|密码|密語|門碼|门码|鎖碼|暗証番号|暗証|パスワード|password|passcode|\\bPIN\\b|鑰匙[盒箱]|钥匙[盒箱]|キーボックス|key ?box|lock ?box)';
+const DOORS = '(?:(?:門鎖|大門|房門|门锁|大门|房门|wi-?fi)\\s*)?';
+// A key may be two figures long. Anything else with a number takes four, as 編號 A01 is where to go in a museum.
+const CODES_IN_NAMES = [
+  new RegExp(`${DOORS}${KEYS}${BEHIND}${HAS_FIGURE}[${SIGN}](?:-?[${SIGN}])+[#＃]?`, 'gi'),
+  new RegExp(`(?:${BOOKED})?${LABEL}(?:\\s*(?:no\\b\\.?|number|code))?${BEHIND}${HAS_FIGURE}[${SIGN}](?:-?[${SIGN}]){3,}`, 'gi'),
+  new RegExp(`(?:訂位|訂房|訂票|預約|預訂|預定|予約|预订|预约|预定|订位|订房|订票)${BEHIND}(?=[A-Z]*\\d)(?=\\d*[A-Z])[A-Z\\d]{6,}(?![A-Za-z\\d])`, 'g'),
+];
 export function publicName(name, kind = '景點') {
   const kept = linkify(name).filter((part) => !part.href).join('').replace(IN_NAMES, (part) => (DATE.test(part) ? part : '')).replace(/[（(]\s*[)）]/g, '');
-  return kept.replace(/\s+/g, ' ').trim() || kind;
+  const rest = CODES_IN_NAMES.reduce((words, codes) => words.replace(codes, (part) => (DATE.test(part.match(/\d[\d./-]*$/)?.[0] ?? '') ? part : '')), kept);
+  const tidy = rest === kept ? kept : rest.replace(/[（(]\s*[)）]/g, '').replace(/\s+(?=[，,、；;。)）])/g, '').replace(/[\s:：,，、/／-]+$/, '');
+  return tidy.replace(/\s+/g, ' ').trim() || kind;
 }
 
 // The same words as beside the stops in the app. `label` is the name of the way of moving.
