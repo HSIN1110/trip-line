@@ -42,9 +42,11 @@ function fit(words, { names, where }) {
 const wordsOf = (text) => text.normalize('NFKC').trim().split(/[\s,、]+/).filter(Boolean);
 // 臺東縣 and 台東, 尾道市 and 尾道.
 const short = (name) => name.replace(/^(.{2,}?)(特別行政區|特別市|廣域市|群島|本島|市|縣|都|府|省|州|島|區|町|村|鄉|鎮)$/, '$1');
+// Not the city of that name, but the state or the ward.
+const OTHERS = ['華盛頓州', '紐約州', '金澤區'];
 const destinationNamed = (word) => {
   const named = (name) => DESTINATIONS.find((d) => d.names.some((n) => fold(n) === fold(name)));
-  return named(word) ?? named(short(word));
+  return named(word) ?? (OTHERS.includes(fold(word)) ? undefined : named(short(word)));
 };
 const isCountry = (d) => COUNTRIES[d.country]?.name === d.names[0];
 const countryName = (code) => COUNTRIES[code]?.name ?? '';
@@ -96,7 +98,7 @@ function readPlace(raw) {
   const split = (text) => String(text ?? '').split(';').map((part) => part.trim()).filter(Boolean);
   const shown = split(raw.name);
   const others = Object.entries(raw.namedetails ?? {}).filter(([key]) => nameKeys.test(key)).flatMap(([, value]) => split(value));
-  const street = [address.road, address.house_number && HAN.test(address.road ?? '') ? `${address.house_number}號` : ''].filter(Boolean).join(' ');
+  const street = [address.road, address.house_number && HAN.test(address.road ?? '') ? `${address.house_number}${address.house_number.includes('號') ? '' : '號'}` : ''].filter(Boolean).join(' ');
   const name = shown.find(asInTaiwan) ?? shown.find((n) => HAN.test(n)) ?? split(raw.namedetails?.name).find((n) => HAN.test(n)) ?? (KANA.test(shown[0] ?? '') ? raw.namedetails?.['name:en'] : null) ?? shown[0] ?? (street || raw.display_name.split(',')[0]);
   const branch = extra.branch && !name.includes(extra.branch) ? extra.branch : '';
   // From the country down to the street, without what only the post office needs.
@@ -157,7 +159,8 @@ function withoutDoubles(list) {
     else if (same.sight !== place.sight) {
       if (!same.url) same.url = place.url;
       if (!same.hours) same.hours = place.hours;
-      if (!same.country) same.country = place.country;
+      // What a sight has is a guess by distance; the map knows on which side of the border it is.
+      if (!same.country || (same.sight && place.country)) same.country = place.country;
       if (same.sight && place.where) Object.assign(same, { detail: place.where, finer: place.finer });
     }
   }

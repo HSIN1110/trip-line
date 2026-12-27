@@ -73,8 +73,10 @@ export const publicTrip = (trip, { notes = false } = {}) => ({
   ...trip, stops: trip.stops.map(({ url, ...stop }) => ({ ...stop, name: publicName(stop.name, stop.kind), note: notes ? publicNote(stop.note) : '', ...(notes && isPublic(url) && { url }) })),
 });
 
+// A mail address, one on the web without its beginning, a date (which stays), and any long number.
+const IN_NAMES = new RegExp(`[\\w.+-]+@[\\w-]+\\.[\\w.-]+|(?:\\bwww\\.|\\b(?:[A-Za-z\\d-]+\\.)+[a-z]{2,}[/?#])[\\x21-\\x7e]*|\\b\\d{4}([-/.])\\d{1,2}\\1\\d{1,2}\\b(?![ ()-]?\\d)|${PHONE.source}|${LONG_NUMBER.source}`, 'g');
 export function publicName(name, kind = '景點') {
-  const kept = linkify(name).filter((part) => !part.href).join('').replace(LONG_NUMBER, (number) => (DATE.test(number) ? number : '')).replace(/[（(]\s*[)）]/g, '');
+  const kept = linkify(name).filter((part) => !part.href).join('').replace(IN_NAMES, (part) => (DATE.test(part) ? part : '')).replace(/[（(]\s*[)）]/g, '');
   return kept.replace(/\s+/g, ' ').trim() || kind;
 }
 

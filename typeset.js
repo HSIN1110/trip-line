@@ -36,12 +36,13 @@ function shorten(line, width, measure, isAll) {
   return `${kept.join('').replace(/[\s，。、；：,.;:]+$/, '')}…`;
 }
 
+// Control characters have no shape, and some of them turn the direction of what follows.
+const clean = (text) => text.replace(/\r\n?/g, '\n').replace(/[\u202a-\u202e\u2066-\u2069]/g, '').replace(/[\x00-\x09\x0b-\x1f\x7f]/g, ' ');
+
 // `measure` gives the width of a text. With `most`, what does not fit ends in "…"; with `whole`, Chinese words stay whole.
 export function breakLines(text, width, measure, { most = Infinity, whole = false } = {}) {
   const lines = [];
-  // Control characters have no shape, and some of them turn the direction of what follows.
-  const clean = text.replace(/\r\n?/g, '\n').replace(/[\u202a-\u202e\u2066-\u2069]/g, '').replace(/[\x00-\x09\x0b-\x1f\x7f]/g, ' ');
-  for (const paragraph of clean.split('\n')) {
+  for (const paragraph of clean(text).split('\n')) {
     let line = '';
     let used = 0;
     const next = (end = '') => { lines.push(line + end); line = ''; used = 0; };
@@ -64,6 +65,21 @@ export function breakLines(text, width, measure, { most = Infinity, whole = fals
   }
   const shown = lines.length > most ? [...lines.slice(0, most - 1), shorten(lines[most - 1] + lines[most], width, measure, lines.length === most + 1)] : lines;
   return shown.map((line) => line.trimEnd());
+}
+
+// Where links are on the lines that breakLines made of a text: for each line a list of { from, to, href }. They are looked for
+// in the whole text, as an address that goes on in the next line would lead somewhere else.
+export function linksOn(lines, text, linkify) {
+  const whole = clean(text);
+  let end = 0;
+  const links = linkify(whole).map((part) => { const from = end; end += (part.text ?? part).length; return { from, to: end, href: part.href }; }).filter(({ href }) => href);
+  let at = 0;
+  return lines.map((line) => {
+    const start = whole.indexOf(line, at);
+    if (start < 0) return []; // shortened
+    at = start + line.length;
+    return links.filter(({ from, to }) => from < at && to > start).map(({ from, to, href }) => ({ from: Math.max(from, start) - start, to: Math.min(to, at) - start, href }));
+  });
 }
 
 // As few lines as possible, all of about the same length: for titles.

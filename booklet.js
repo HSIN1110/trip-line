@@ -1,11 +1,11 @@
 // A trip as a booklet to print or to read on the phone: A5 pages, drawn one after the other and bound into a PDF.
 import * as core from './core.js';
-import { ASKS, arrivalDay } from './bookings.js';
+import { ASKS, arrivalDay, dialable } from './bookings.js';
 import { linkify } from './formats.js';
 import { box, figure, finish, icon, loadCover, lookOf, newPage, newPen, put, rail, station, text } from './pen.js';
 import { bindPages } from './pdf.js';
 import { EDGE, LEFT, RAIL, RIGHT, WIDTH, dayUnit, drawEnd, drawSheet, drawUnits, emptyUnit, stopUnits, titleBlock } from './stations.js';
-import { fill } from './typeset.js';
+import { fill, linksOn } from './typeset.js';
 
 const A5 = [148, 210].map((mm) => mm / 25.4 * 72);
 const HEIGHT = WIDTH * 210 / 148;
@@ -157,14 +157,10 @@ const heading = (look, words) => ({ height: 74, keep: true, draw: (ctx, y) => { 
 function paragraph(pen, look, words, { x = MARGIN, width = INNER, size = 29, color = look.ink, wrap = (unit) => unit } = {}) {
   const font = text(size);
   const lines = pen.lines(words, font, width);
-  return lines.map((line, i) => wrap({ height: size * 1.5, keep: i === 0 || i === lines.length - 2, draw(ctx, y, links) {
+  const links = linksOn(lines, words, linkify);
+  return lines.map((line, i) => wrap({ height: size * 1.5, keep: i === 0 || i === lines.length - 2, draw(ctx, y, places) {
     put(ctx, line, x, y + size * 1.05, font, color);
-    let at = x;
-    for (const part of linkify(line)) {
-      const long = pen.width(part.text ?? part, font);
-      if (part.href) links.push([at, y, long, size * 1.5, part.href]);
-      at += long;
-    }
+    for (const { from, to, href } of links[i]) places.push([x + pen.width(line.slice(0, from), font), y, pen.width(line.slice(from, to), font), size * 1.5, href]);
   } }));
 }
 
@@ -191,16 +187,17 @@ function bookingUnits({ pen, look, trip }) {
     } }, ...names.map((line) => slice({ height: 52, keep: true, draw: (ctx, y) => put(ctx, line, x, y + 38, text(38, 700), look.ink) }))];
     if (twoEnds) units.push(...endUnits(pen, look, b, leads, x, width).map(slice));
     if (address) units.push(...paragraph(pen, look, address, { x, width, size: 30, wrap: slice }), slice(space(10, true)));
-    const stub = [['訂位代號', b.code, figure(40)], ['電話', b.phone, figure(34)]].filter(([, value]) => value?.trim());
+    const stub = [[ASKS[b.kind].code, b.code, figure(40)], ['電話', b.phone, figure(34)]].filter(([, value]) => value?.trim());
     const more = [b.url?.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''), b.note?.trim()];
     if (stub.length || more.some(Boolean)) units.push(tear(look));
+    const beside = Math.max(170, ...stub.map(([label]) => pen.width(label, text(27)) + 30));
     for (const [label, value, font] of stub) {
-      const lines = pen.lines(value, font, width - 170);
+      const lines = pen.lines(value, font, width - beside);
       units.push(...lines.map((line, i) => slice({ height: 56, keep: true, draw(ctx, y, links) {
         if (!i) put(ctx, label, x, y + 38, text(27), look.muted);
-        put(ctx, line, x + 170, y + 40, font, look.ink);
-        const [phone] = label === '電話' ? linkify(value).filter((part) => part.href) : [];
-        if (phone) links.push([x + 170, y, pen.width(line, font), 56, phone.href]);
+        put(ctx, line, x + beside, y + 40, font, look.ink);
+        const call = label === '電話' && dialable(value);
+        if (call) links.push([x + beside, y, pen.width(line, font), 56, `tel:${call}`]);
       } })));
     }
     if (more[0]) {
@@ -296,13 +293,13 @@ function contactUnits({ pen, look, trip }) {
     const beside = pen.width(name, text(33, 700)) + pen.width(phone, figure(40)) + 50 < INNER;
     const names = pen.lines(name, text(33, 700), INNER);
     const numbers = pen.lines(phone, figure(40), INNER);
-    const [call] = linkify(phone).filter((part) => part.href);
+    const call = dialable(phone);
     const height = beside ? 86 : names.length * 46 + numbers.length * 52 + 34;
     return [{ height, draw(ctx, y, links) {
       names.forEach((line, i) => put(ctx, line, MARGIN, y + 54 + i * 46, text(33, 700), look.ink));
       const under = beside ? y + 57 : y + 60 + names.length * 46;
       numbers.forEach((line, i) => put(ctx, line, beside ? RIGHT : MARGIN, under + i * 52, figure(40), look.ink, beside ? 'right' : 'left'));
-      if (call) { const long = pen.width(numbers[0], figure(40)); links.push([beside ? RIGHT - long : MARGIN, under - 42, long, 56, call.href]); }
+      if (call) { const long = pen.width(numbers[0], figure(40)); links.push([beside ? RIGHT - long : MARGIN, under - 42, long, 56, `tel:${call}`]); }
       box(ctx, MARGIN, y + height - 2, INNER, 2, 0, look.rule);
     } }];
   });
