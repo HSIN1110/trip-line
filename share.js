@@ -15,7 +15,7 @@ import { commit, commitTrip, go, goHome, newId, state } from './state.js';
 import { COVERS, THEMES } from './themes.js';
 import { LISTS } from './vault.js';
 import { throwAway } from './vaultviews.js';
-import { publicName, publicTrip } from './wording.js';
+import { fileName, publicName, publicTrip } from './wording.js';
 import { $dialog, AMOUNT_HELP, chips, dateRange, field, h, icon, installed, menu, onIPhone, onPhone, openForm, openingDay, openSheet, select, toast, dayLabel, linked, today } from './ui.js';
 
 // LINE opens links in its own browser, which forgets everything; this parameter asks for the real one.
@@ -28,7 +28,7 @@ export function tripMenu(trip) {
   openSheet(trip.name, [menu(
     ['分享', '連結、文字、圖片或 PDF 手冊', () => shareSheet(trip)],
     ['請 AI 幫忙排行程', '用你自己的 ChatGPT 等 AI，不用付費', () => askAssistant(trip)],
-    ['加到手機行事曆', '有填時間的景點會各自變成一個活動，30 分鐘前提醒', () => { $dialog.close(); saveFile(`${trip.name}.ics`, 'text/calendar', tripCalendar(trip)); }],
+    ['加到手機行事曆', '有填時間的景點會各自變成一個活動，30 分鐘前提醒', () => { $dialog.close(); saveFile(`${fileName(trip.name)}.ics`, 'text/calendar', tripCalendar(trip)); }],
     trip.startDate <= today() ? ['旅程回顧', '去了哪些地方、花了多少、照片和日記', () => showRecap(trip)] : null,
     ['編輯旅程', '名稱、日期、目的地、預算、封面，或刪除', () => editTrip(trip)],
     ['複製成新旅程', '景點和清單照抄，花費不帶過去', () => duplicate(trip)],
@@ -338,7 +338,7 @@ async function makeBooklet(trip, { own = false, all = false } = {}) {
     const { tripBooklet } = await import('./poster.js');
     if (own && trip.photo) await photoReady(trip.photo);
     const blob = await tripBooklet(trip, { parts: all ? ['plan', 'bookings', 'checklist', 'contacts'] : ['plan'], look: printLook(trip, { own }) });
-    if ($dialog.open && $dialog.firstChild === sheet) offerFiles('旅遊手冊', [new File([blob], `${trip.name}.pdf`, { type: 'application/pdf' })], {
+    if ($dialog.open && $dialog.firstChild === sheet) offerFiles('旅遊手冊', [new File([blob], `${fileName(trip.name)}.pdf`, { type: 'application/pdf' })], {
       words: all ? '排好了。裡面有訂位代號和重要資訊，留著自己用就好。' : '排好了。只有每天的行程，可以傳給別人。', cover: all ? [] : coverChoice(trip, own, (choice) => makeBooklet(trip, choice)),
     });
   } catch { if ($dialog.open && $dialog.firstChild === sheet) { $dialog.close(); toast('這支手機做不出 PDF，可以改用圖片或文字版。'); } }

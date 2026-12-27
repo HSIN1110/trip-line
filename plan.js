@@ -67,7 +67,7 @@ function dayStrip(trip, date, ideas) {
     const stops = trip.stops.filter((s) => s.date === d);
     return h('button', {
       id: `day-${d}`, className: 'day', style: `--line:${dayColor(trip, d)};--part:${stops.length ? stops.filter((s) => s.done).length / stops.length : 0}`, 'aria-current': !ideas && d === date ? 'date' : null,
-      'aria-label': `第 ${i + 1} 天，${core.shortDate(d)} 星期${core.weekday(d)}，${stops.length} 個景點`, onclick: () => go(trip, d, 'plan'),
+      'aria-label': `第 ${i + 1} 天，${core.shortDate(d)} 星期${core.weekday(d)}${d === today() ? '，今天' : ''}，${stops.length} 個景點`, onclick: () => go(trip, d, 'plan'),
     }, h('b', {}, String(i + 1)), h('span', {}, `${core.shortDate(d)} ${d === today() ? '今天' : core.weekday(d)}`));
   }), h('button', { id: 'day-ideas', className: 'day ideas', 'aria-current': ideas ? 'date' : null, 'aria-label': `收藏，${kept} 個還沒排日期的景點`, onclick: () => go(trip, 'ideas', 'plan') }, icon('star'), h('span', {}, kept ? `收藏 ${kept}` : '收藏')));
 }
@@ -153,9 +153,9 @@ function leg(trip, from, to) {
   if (!way) return null;
   const name = way.by ? MOVES[way.by].label : '交通';
   return h('div', { className: 'leg' },
-    h('button', { id: `way-${to.id}`, 'aria-label': `到 ${to.name}：${name} ${spanText(way.minutes)}，點一下可以換交通方式`, onclick: () => changeWay(trip, from, to) },
+    h('button', { id: `way-${to.id}`, 'aria-label': `到 ${to.name}：${name}${way.given ? '' : '約'} ${spanText(way.minutes)}${way.km ? `，${distanceText(way.km)}` : ''}，點一下可以換交通方式`, onclick: () => changeWay(trip, from, to) },
       way.by ? icon(way.by) : icon('clock'), h('span', {}, `${way.given ? '' : '約 '}${spanText(way.minutes)}`), way.km ? h('small', {}, distanceText(way.km)) : null),
-    from.lat === null || to.lat === null ? null : outside(directions(to, { from, by: way.by }), { 'aria-label': `在 Google 地圖看 ${from.name} 到 ${to.name} 的路線` }, '看路線'));
+    from.lat === null || to.lat === null ? null : outside(directions(to, { from, by: way.by }), { 'aria-label': `看路線：${from.name} 到 ${to.name}，用 Google 地圖` }, '看路線'));
 }
 
 function ideaList(trip, ideas) {

@@ -8,6 +8,7 @@ import { expensesCsv, expensesXlsx } from './report.js';
 import { saveBlob, saveFile, send } from './send.js';
 import { commitTrip, commitUndoable, newId, redraw, withTrip } from './state.js';
 import { $dialog, AMOUNT_HELP, chips, colorAt, dayLabel, dayOptions, field, h, icon, menu, openForm, openSheet, outside, select, toast, today } from './ui.js';
+import { fileName } from './wording.js';
 
 const NEARLY = .8;
 const unit = (currency) => 10 ** core.DECIMALS[currency];
@@ -67,7 +68,7 @@ function expenseRow(trip, e, money) {
 }
 
 function exportReport(trip) {
-  const name = `${trip.name} 花費`;
+  const name = `${fileName(trip.name)} 花費`;
   const run = (work) => async () => {
     $dialog.close();
     try { await work(); } catch { toast('報表做不出來，請再試一次。'); }

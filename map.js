@@ -19,6 +19,8 @@ function newMap(node, options = {}) {
   map.on('unload', () => removeEventListener('online', again));
   return map;
 }
+// Leaflet ends a zoom a quarter of a second later, whether or not the map is still there.
+function dropMap(map) { if (map) { map._animatingZoom = false; map.remove(); } }
 const pinIcon = (text) => L.divIcon({ className: 'pin', html: text, iconSize: [32, 32] });
 const located = (stop) => stop.lat !== null;
 const at = ({ lat, lng }) => [lat, lng];
@@ -107,7 +109,7 @@ export function spotMap({ onMove, onChoose }) {
     own = newMap(node, { attributionControl: true });
     pins = L.layerGroup().addTo(own);
     own.on('click', ({ latlng }) => { const { lat, lng } = latlng.wrap(); onMove({ lat, lng }); });
-    $dialog.addEventListener('close', () => { own?.remove(); own = null; }, { once: true });
+    $dialog.addEventListener('close', () => { dropMap(own); own = null; }, { once: true });
   };
   return {
     node,
@@ -172,6 +174,6 @@ export function dotsMap(places) {
       own.fitBounds(places.map(at), { padding: [24, 24], maxZoom: 12 });
       for (const place of places) L.circleMarker(at(place), { radius: 7, color: '#fff', weight: 2, fillColor: '#ac3818', fillOpacity: 1 }).bindTooltip(document.createTextNode(`${place.name}（${place.trip}）`)).addTo(own);
     },
-    remove() { own?.remove(); own = null; },
+    remove() { dropMap(own); own = null; },
   };
 }
