@@ -39,10 +39,13 @@ let layer;
 let mine;
 let shownDay;
 let shownTrip;
+let latest;
 let act = {};
 let picking;
 
-export function drawMap({ trip, date, ideas }, handlers) {
+export function drawMap(view, handlers) {
+  const { trip, date, ideas } = view;
+  latest = view;
   act = handlers;
   if (!map) {
     map = newMap(mapNode).setView(...TAIWAN);
@@ -54,6 +57,8 @@ export function drawMap({ trip, date, ideas }, handlers) {
       picking = setTimeout(() => { const { lat, lng } = latlng.wrap(); if (!$dialog.open) act.onSpot({ lat, lng }); }, 300);
     });
     map.on('dblclick', () => clearTimeout(picking));
+    // A tablet turned on its side, or a window made wider, shows the map beside the list without the page being drawn anew.
+    new ResizeObserver(() => { if (shownDay === null && mapNode.clientWidth) drawMap(latest, act); }).observe(mapNode);
   }
   clearTimeout(picking);
   showConnection();

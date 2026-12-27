@@ -52,7 +52,7 @@ function inFigures(line) {
   const range = /[-–—~～至到]/.test(spoken);
   return spoken.replace(SPOKEN, clock) + (range ? rest.replace(SPOKEN, clock).replace(/^(\d{1,2}:\d{2})(?=\S)/, '$1 ') : ` ${rest}`);
 }
-const TIMED = new RegExp(`(?:^|\\s)(?:(${HALF})\\s*)?([01]?\\d|2[0-3])[:：]([0-5]\\d)\\s*(${LATIN})?(?:\\s*[-–—~～至到]\\s*(?:${HALF})?\\s*(\\d{1,2})[:：]\\d{2}\\s*(${LATIN})?)?[\\s:：,，、|｜>→➜➔)）\\]】–—-]*(.+)$`, 'i');
+const TIMED = new RegExp(`(?:^|\\s)(?:(${HALF})\\s*)?([01]?\\d|2[0-3])[:：]([0-5]\\d)\\s*(${LATIN})?(?:\\s*[-–—~～至到]\\s*(${HALF})?\\s*(\\d{1,2})[:：](\\d{2})\\s*(${LATIN})?)?[\\s:：,，、|｜>→➜➔)）\\]】–—-]*(.+)$`, 'i');
 
 // 金閣寺（鹿苑寺）（景點，待90分）順路: of several brackets the one that says what kind of place it is, or how long one stays.
 const KIND = new RegExp(`^\\s*(?:${core.KINDS.join('|')})\\s*(?:[，,、/]|$)`);
@@ -66,6 +66,14 @@ function stayOf(inside) {
   const [, hours = 0, half, more] = inside.match(/(\d+(?:\.\d+)?)\s*個?(半)?\s*小時(半)?/) ?? [];
   const [, minutes = 0] = inside.match(/(\d+)\s*分/) ?? [];
   return Math.round(Number(hours) * 60 + (half || more ? 30 : 0) + Number(minutes));
+}
+// 09:00–11:00 is a stay of two hours. An end before the start is after noon or midnight, unless that makes it very long: then it is a slip.
+function spanOf(start, half, hours, minutes) {
+  if (!hours || hours > 24 || minutes > 59) return 0;
+  const end = hourOf(hours, half) * 60 + Number(minutes);
+  if (end > start) return end - start;
+  const later = [...(half || hours > 12 ? [] : [720]), 1440].map((more) => end + more - start).find((span) => span > 0);
+  return later <= 600 ? later : 0;
 }
 
 // What a line says about the day that follows: its date, null for a day outside the trip, undefined for nothing.
@@ -93,13 +101,13 @@ export function readAnswer(text, trip) {
     if (day !== undefined) { date = day; if (!/\d{1,2}[:：]\d{2}/.test(line)) continue; }
     const found = line.match(TIMED);
     if (!found || !date) continue;
-    const [, half, hours, minutes, latin, endHour, endHalf, rest] = found;
+    const [, half, hours, minutes, latin, endWord, endHour, endMinutes, endHalf, rest] = found;
     const [before, inside = '', after = ''] = readPlace(rest);
     const hour = hourOf(hours, half ?? latin, endHalf && { hour: Number(endHour), half: endHalf });
     const name = before?.trim().replace(/[：:，,。]+$/, '');
     if (!name) continue;
-    const stay = stayOf(inside);
     const kind = core.KINDS.find((k) => inside.includes(k));
+    const stay = stayOf(inside) || (kind === '住宿' ? 0 : spanOf(hour * 60 + Number(minutes), endWord ?? endHalf, endHour, endMinutes));
     const known = trip.stops.some((s) => s.date === date && (s.name === name || s.name === `${name}（${inside}）` || s.name === `${name}(${inside})`));
     if (!known) stops.push({ date, time: `${String(hour).padStart(2, '0')}:${minutes}`, name: name.slice(0, 100), lat: null, lng: null, note: after.replace(/^[\s：:，,。、-]+/, '').trim().slice(0, 1000), ...(kind && kind !== '景點' && { kind }), ...(stay >= 1 && stay <= 1440 && { stay }) });
     if (stops.length >= MOST) break;

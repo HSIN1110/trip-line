@@ -58,7 +58,7 @@ h1:focus-visible, h2:focus-visible { outline: none; }
 .danger { color: var(--danger); }
 :is(.primary, .cream, .outline, .soft, .signal, .day, .card):active { transform: scale(.97); }
 :is(.quiet, .plain, .looks button, .body, .menu button, .expense, .leg button, a):active { opacity: .65; }
-@media (hover: hover) { :is(.primary, .cream, .signal):hover { filter: brightness(1.08); } :is(.soft, .day, .menu button, .row, .plain):hover { background-color: var(--wash); } }
+@media (hover: hover) { :is(.primary, .cream, .signal):hover { filter: brightness(1.08); } :is(.soft, .day:not(:where([aria-current])), .menu button, .row, .plain):hover { background-color: var(--wash); } }
 .empty { padding: 4px 0 20px; color: var(--muted); }
 .warning { display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border-radius: 8px; background: var(--note); color: var(--on-note); font-size: 14px; overflow-wrap: anywhere; }
 .warning .icon { width: 20px; height: 20px; }
