@@ -225,6 +225,7 @@ export function editStop(trip, stop, { seek = false } = {}) {
   const stays = [...new Set([...STAYS, ...(stop.stay ? [stop.stay] : [])])].sort((a, b) => a - b);
   const more = [stop.open, stop.close, stop.shut, stop.url].some(Boolean);
   const photos = photoField(stop.photos ?? [], '加照片');
+  const time = field('時間（可不填）', 'time', stop.time ?? '', { type: 'time' });
   openForm({
     title: isNew ? (stop.date === '' ? '收藏景點' : '新增景點') : '編輯景點',
     submit: isNew ? (stop.date === '' ? '收藏' : '新增景點') : '儲存',
@@ -236,7 +237,7 @@ export function editStop(trip, stop, { seek = false } = {}) {
         h('details', {}, h('summary', {}, '找不到？加上國家或城市'), area)),
       chips('類型', 'kind', core.KINDS.map((k) => [k, k, k]), [stop.kind ?? '景點']),
       select('日期', 'date', stop.date ?? '', [...dayOptions(trip), ['', '先收藏，之後再排']]),
-      h('div', { className: 'pair even' }, field('時間（可不填）', 'time', stop.time ?? '', { type: 'time' }),
+      h('div', { className: 'pair even' }, time,
         select('待多久', 'stay', String(stop.stay ?? ''), [['', '不設定'], ...stays.map((minutes) => [String(minutes), spanText(minutes)])])),
       h('label', {}, '備註', h('textarea', { name: 'note', value: stop.note ?? '', rows: 2, maxLength: 1000, placeholder: '例如：幾號出口、必點的菜' })),
       h('p', { className: 'hint' }, '訂位代號和密碼請寫在「準備」，那裡的內容不會分享出去。'),
@@ -268,6 +269,11 @@ export function editStop(trip, stop, { seek = false } = {}) {
     remove: stop.id && { confirm: '確定刪除這個景點', run: () => commitUndoable(withTrip(without(trip, stop.id)), `已刪除「${stop.name}」`) },
   });
   // How far away things are depends on what comes before.
+  // A place kept for later has no time; what was typed waits here in case it gets a day after all.
+  const { date } = input.form.elements;
+  const askTime = () => { time.hidden = !date.value; };
+  date.addEventListener('change', askTime);
+  askTime();
   input.form.addEventListener('change', ({ target }) => { if (found.length && ['date', 'time'].includes(target.name)) listFound(); });
   if (seek && navigator.onLine) find.click();
 }
