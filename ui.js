@@ -153,6 +153,7 @@ function show(title, kind, ...content) {
   $dialog.className = kind;
   // Only on sheets: VoiceOver cannot open the date fields inside an element that answers taps itself.
   $dialog.onclick = kind === 'sheet' ? closeBeside : null;
+  covered = null;
   $dialog.replaceChildren(...content);
   // Moving from one sheet to the next keeps the dialog open, so nothing slips in between.
   if (!$dialog.open) $dialog.showModal();
@@ -214,10 +215,15 @@ export function openForm({ title, body, submit, save, remove, typing = false, sh
   open();
 }
 
-// A tap beside a sheet closes it. Forms stay, so a stray tap cannot lose what was typed.
-// Right after opening it is the second half of a slow double click, on the button that is now beside the sheet.
+// A tap beside a sheet closes it. Forms stay, so a stray tap cannot lose what was typed. Something folded up makes the
+// sheet shorter: a tap on what it covered until then was meant for the sheet, once. And right after opening it is the
+// second half of a slow double click, on the button that is now beside the sheet.
+let covered = null;
 function closeBeside(event) {
-  if (event.target !== $dialog || event.timeStamp - shownAt < 700) return;
-  const { top, bottom, left, right } = $dialog.getBoundingClientRect();
-  if (event.clientY < top || event.clientY > bottom || event.clientX < left || event.clientX > right) $dialog.close();
+  const now = $dialog.getBoundingClientRect();
+  const on = ({ top, bottom, left, right }) => event.clientY >= top && event.clientY <= bottom && event.clientX >= left && event.clientX <= right;
+  if (event.target !== $dialog || on(now)) { covered = now; return; }
+  if (event.timeStamp - shownAt < 700) return;
+  if (covered && on(covered)) covered = null;
+  else $dialog.close();
 }

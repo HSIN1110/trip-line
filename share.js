@@ -101,8 +101,14 @@ function showPreview({ trip, whole, plan, got, sendLink, sendText, back }) {
   const text = h('div', { hidden: true }, h('div', { className: 'friend plain-text' }, tripText(publicTrip(trip))),
     ...staying(trip, whole), h('div', { className: 'actions' }, button('傳文字版', sendText), h('button', { type: 'button', className: 'outline', onclick: back }, '回上一步')));
   const kinds = chips('朋友收到的', 'kind', [['link', '連結打開後'], ['text', '文字版']], ['link']);
-  kinds.addEventListener('change', ({ target }) => { link.hidden = target.value !== 'link'; text.hidden = !link.hidden; });
-  openSheet('朋友會看到這樣', [kinds, link, text]);
+  const both = h('div', {}, link, text);
+  kinds.addEventListener('change', ({ target }) => {
+    // The sheet stays as high as it is, or what was just tapped would move away.
+    both.style.minHeight = `${both.offsetHeight - ($dialog.scrollHeight - $dialog.clientHeight)}px`;
+    link.hidden = target.value !== 'link';
+    text.hidden = !link.hidden;
+  });
+  openSheet('朋友會看到這樣', [kinds, both]);
 }
 
 // What of a shared trip only shows once it was added.
