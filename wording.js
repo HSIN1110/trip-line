@@ -14,9 +14,12 @@ const WIFI = /wi-?fi(?:[^\n]*\d|[^\S\n]*[:=是][^\S\n]*[a-z0-9]{3,})/i;
 // Without its beginning it is an address all the same: booking.example/order?pin=1
 const ADDRESS = /(?:^|[^a-z\d.-])(?:www\.|(?:[a-z\d-]+\.)+[a-z]{2,}[/?#])\S/i;
 
+// The box with the key in it opens with a few figures: 鑰匙盒 3-5-7-9. Which floor it is on may stay.
+const KEY_BOX = /(?:鑰匙[盒箱]|钥匙[盒箱]|キーボックス|key ?box|lock ?box)[^\n]*\d(?:[ -]?\d){2,}/i;
+
 // Behind these a time, a price or a number of people may stand as well, so there it takes something that looks like a code.
-const BOOKED = '(?:訂位|訂房|訂票|訂桌|訂餐|預約|預訂|預定|取票|取貨|兌換|報到|入住|會員|check-?in)';
-const LABEL = `(?:${BOOKED}(?:單?號碼?|碼|[^\\S\\n]*#)|編號|代號|代碼|序號|票號|密碼|確認碼|驗證碼|門碼|鎖碼|暗號|訂單|護照|身分證|帳號|卡號|房號|booking|reference|confirmation|passw|passcode|PNR|\\bPIN\\b|\\bcode\\b|\\bID\\b)`;
+const BOOKED = '(?:訂位|訂房|訂票|訂桌|訂餐|預約|預訂|預定|取票|取貨|兌換|報到|入住|會員|check-?in|予約|受付|预订|预约|预定|订位|订房|订票|QR ?碼)';
+const LABEL = `(?:${BOOKED}(?:單?號碼?|碼|[^\\S\\n]*#)|編號|代號|代碼|序號|票號|密碼|確認碼|驗證碼|門碼|鎖碼|暗號|訂單|護照|身分證|身份證|帳號|卡號|房號|密語|番号|番號|暗証|パスワード|旅券|密码|订单|编号|代码|序列号|票号|确认[码号]|验证码|门码|预订[码号]|护照|身份证|账号|卡号|房号|booking|reference|confirmation|passw|passcode|PNR|\\bPIN\\b|\\bcode\\b|\\bID\\b)`;
 // A label with any number behind it, however short: 密碼：12-34.
 const CODE = new RegExp(`${LABEL}[^\\n]*(?:\\d|[A-Za-z0-9](?:-?[A-Za-z0-9]){2,})`, 'i');
 const ABOUT = new RegExp(`${LABEL}|${BOOKED}`, 'i');
@@ -30,7 +33,7 @@ const LOOKS = [new RegExp(`(?:^|[^a-z\\d$¥-])${MIXED}`, 'i'), new RegExp(`(?:^|
 const OPENS = [new RegExp(`^[\\s#(「[:]*${MIXED}`, 'i'), new RegExp(`^[\\s#(「[:]*${CAPITALS}`)];
 // Six small letters say nothing by themselves, but they do right behind 訂位：
 const SMALL = new RegExp(`${BOOKED}[^a-zA-Z\\d]{0,4}[:=是為][^\\S\\n]*[a-z]{6}(?![A-Za-z])`);
-const isPrivate = (plain) => LONG_NUMBER.test(plain) || PHONE.test(plain) || CODE.test(plain) || WIFI.test(plain) || ADDRESS.test(plain) || SMALL.test(plain)
+const isPrivate = (plain) => LONG_NUMBER.test(plain) || PHONE.test(plain) || CODE.test(plain) || WIFI.test(plain) || KEY_BOX.test(plain) || ADDRESS.test(plain) || SMALL.test(plain)
   || (ABOUT.test(plain) && LOOKS.some((look) => look.test(plain))) || /\S@\S/.test(plain) || linkify(plain).some((part) => part.href);
 
 // The word comes last, so what it is about comes next: 訂房代碼： at the end of a line, and the code on the next one.
