@@ -137,7 +137,7 @@ export function readPlace(text) {
   const raw = text.match(/https?:\/\/\S+/i)?.[0];
   if (!raw) {
     const [, lat, lng] = text.trim().match(new RegExp(`^[(（]?${pair}[)）]?$`)) ?? [];
-    return spot(lat, lng, '');
+    return lat ? spot(lat, lng, '') : degrees(text.trim());
   }
   let link = raw;
   try { link = decodeURIComponent(raw.replaceAll('+', ' ')); } catch { /* keep it as typed */ }
@@ -151,6 +151,15 @@ export function readPlace(text) {
     if (found) return found;
   }
   return { hidden: true };
+}
+
+// 25°02'02.0"N 121°33'52.2"E and 25.0339° N, 121.5645° E, as Google and Apple write them.
+function degrees(text) {
+  const part = (signs) => `(\\d{1,3}(?:\\.\\d+)?)\\s*°\\s*(?:([0-5]?\\d(?:\\.\\d+)?)\\s*['′’]\\s*(?:([0-5]?\\d(?:\\.\\d+)?)\\s*(?:["″”]|''))?)?\\s*([${signs}])`;
+  const [, ...found] = text.match(new RegExp(`^[(（]?${part('NS')}\\s*[,，]?\\s*${part('EW')}[)）]?$`, 'i')) ?? [];
+  if (!found.length) return null;
+  const [lat, lng] = [found.slice(0, 4), found.slice(4)].map(([whole, minutes = 0, seconds = 0, side]) => (/[SW]/i.test(side) ? -1 : 1) * (Number(whole) + minutes / 60 + seconds / 3600));
+  return spot(lat, lng, '');
 }
 
 function spot(lat, lng, name) {

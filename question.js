@@ -42,7 +42,17 @@ function hourOf(hours, half, end) {
 }
 const HALF = '上午|早上|清晨|凌晨|中午|下午|傍晚|晚上';
 const LATIN = '[ap]\\.?m\\b\\.?';
-const TIMED = new RegExp(`(?:^|\\s)(?:(${HALF})\\s*)?([01]?\\d|2[0-3])[:：]([0-5]\\d)\\s*(${LATIN})?(?:\\s*[-–—~～至到]\\s*(?:${HALF})?\\s*(\\d{1,2})[:：]\\d{2}\\s*(${LATIN})?)?\\s*[:：,，、-]?\\s*(.+)$`, 'i');
+// 下午2點半 and 上午9點到11點 at the start of a line, but not "3 點提醒".
+const SPOKEN = new RegExp(`^((?:${HALF})?\\s*)([01]?\\d|2[0-3])\\s*[點点](?!\\s*(?:提醒|注意|建議|重點|說明|原因|原則))(?:(半)|\\s*([0-5]?\\d)\\s*分|[整鐘])?(\\s*[-–—~～至到]\\s*(?:${HALF})?\\s*)?`);
+function inFigures(line) {
+  const clock = (_, lead, hour, half, minutes, to = '') => `${lead}${hour}:${half ? '30' : (minutes ?? '0').padStart(2, '0')}${to}`;
+  const [spoken] = line.match(SPOKEN) ?? [''];
+  if (!spoken) return line;
+  const rest = line.slice(spoken.length);
+  const range = /[-–—~～至到]/.test(spoken);
+  return spoken.replace(SPOKEN, clock) + (range ? rest.replace(SPOKEN, clock).replace(/^(\d{1,2}:\d{2})(?=\S)/, '$1 ') : ` ${rest}`);
+}
+const TIMED = new RegExp(`(?:^|\\s)(?:(${HALF})\\s*)?([01]?\\d|2[0-3])[:：]([0-5]\\d)\\s*(${LATIN})?(?:\\s*[-–—~～至到]\\s*(?:${HALF})?\\s*(\\d{1,2})[:：]\\d{2}\\s*(${LATIN})?)?[\\s:：,，、|｜>→➜➔)）\\]】–—-]*(.+)$`, 'i');
 
 // 金閣寺（鹿苑寺）（景點，待90分）順路: of several brackets the one that says what kind of place it is, or how long one stays.
 const KIND = new RegExp(`^\\s*(?:${core.KINDS.join('|')})\\s*(?:[，,、/]|$)`);
@@ -58,15 +68,29 @@ function stayOf(inside) {
   return Math.round(Number(hours) * 60 + (half || more ? 30 : 0) + Number(minutes));
 }
 
+// What a line says about the day that follows: its date, null for a day outside the trip, undefined for nothing.
+function dayOf(line, days) {
+  const [, number, latin, short] = line.match(/^(?:第\s*([\d一二三四五六七八九十]{1,3})\s*[天日]|day\s*(\d{1,2})|d(\d{1,2})(?=\s*(?:$|[\p{P}\p{S}]|星期|週)))/iu) ?? [];
+  if (number ?? latin ?? short) return days[dayNumber(number ?? latin ?? short) - 1] ?? null;
+  const [, year, month, date, rest] = line.match(/^(?:(\d{4})\s*[-/.年]\s*)?(\d{1,2})\s*[-/.月]\s*(\d{1,2})(?!\d|\s*[:：點点])\s*日?(.*)$/) ?? [];
+  // 9.30 can be a time and 10-12 a span; with a year in front, or as 9/30 or 9月30日, it is a date.
+  if (!month || !(year || /^\d{1,2}\s*[/月]/.test(line))) return undefined;
+  const two = (text) => text.padStart(2, '0');
+  const found = days.find((day) => day.slice(5) === `${two(month)}-${two(date)}` && (!year || day.startsWith(year)));
+  if (/^\s*[的個份人]/.test(rest)) return undefined;
+  return found ?? (year || /^\d{1,2}\s*月/.test(line) || /^\s*(?:$|[（(]|星期|週)/.test(rest) ? null : undefined);
+}
+
 // Forgiving about how the answer looks: bullets, bold marks, tables and extra words are all common.
 export function readAnswer(text, trip) {
   const days = core.tripDays(trip);
   const stops = [];
   let date = days[0];
   for (const raw of text.slice(0, 40000).split('\n')) {
-    const line = raw.replace(/[*_`#|]/g, ' ').replace(/^[\s\-•·‧>.]+/, '').trim();
-    const day = line.match(/^(?:第\s*([\d一二三四五六七八九十]{1,3})\s*[天日]|day\s*(\d{1,2}))/i);
-    if (day) { date = days[dayNumber(day[1] ?? day[2]) - 1] ?? null; if (!/\d{1,2}[:：]\d{2}/.test(line)) continue; }
+    // Bullets, brackets and little pictures in front say nothing.
+    const line = inFigures(raw.replace(/[*_`#|]/g, ' ').replace(/^[\s\p{P}\p{S}\p{M}\u200d]+/u, '').trim());
+    const day = dayOf(line, days);
+    if (day !== undefined) { date = day; if (!/\d{1,2}[:：]\d{2}/.test(line)) continue; }
     const found = line.match(TIMED);
     if (!found || !date) continue;
     const [, half, hours, minutes, latin, endHour, endHalf, rest] = found;
