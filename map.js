@@ -32,9 +32,19 @@ function whenClosed(node, run) {
 }
 const pinIcon = (text) => L.divIcon({ className: 'pin', html: text, iconSize: [32, 32] });
 const located = (stop) => stop.lat !== null;
-const at = ({ lat, lng }) => [lat, lng];
+// The map goes round and round: every place comes back 360 degrees further on. So places are put side by side without the
+// widest gap between any of them, or the way from Taipei to Los Angeles would lead across Europe instead of the Pacific.
+// Gives back where a place lies then.
+function sideBySide(places) {
+  const lngs = places.map(({ lng }) => lng).sort((a, b) => a - b);
+  let widest = lngs[0] + 360 - lngs.at(-1);
+  let cut = -Infinity;
+  lngs.slice(1).forEach((lng, i) => { if (lng - lngs[i] > widest) [widest, cut] = [lng - lngs[i], (lng + lngs[i]) / 2]; });
+  return ({ lat, lng }) => [lat, lng < cut ? lng + 360 : lng];
+}
 
 let map;
+let at = sideBySide([]); // on the big one, as it is now
 let layer;
 let mine;
 let shownDay;
@@ -69,6 +79,8 @@ export function drawMap(view, handlers) {
   const color = ideas ? IDEA_COLOR : dayColor(trip, date);
   const stops = ideas ? trip.ideas ?? [] : trip.stops.filter((s) => s.date === date);
   const points = stops.map((stop, i) => ({ stop, number: ideas ? '★' : String(i + 1) })).filter(({ stop }) => located(stop));
+  const shown = points.length ? points.map(({ stop }) => stop) : trip.stops.filter(located);
+  at = sideBySide(shown);
   if (!ideas) points.slice(1).forEach(({ stop }, i) => drawWay(points[i].stop, stop, color));
   for (const { stop, number } of points) {
     const open = () => chooseNear(points, stop);
@@ -78,8 +90,7 @@ export function drawMap(view, handlers) {
     pin.style.setProperty('--line', color);
   }
   const day = `${trip.id}/${ideas ? 'ideas' : date}/${points.map(({ stop }) => `${stop.id}${stop.lat}${stop.lng}`).sort()}`;
-  const area = (points.length ? points.map(({ stop }) => stop) : trip.stops.filter(located)).map(at);
-  if (area.length) { if (day !== shownDay) map.fitBounds(area, { padding: [40, 40], maxZoom: 15 }); }
+  if (shown.length) { if (day !== shownDay) map.fitBounds(shown.map(at), { padding: [40, 40], maxZoom: 15 }); }
   else if (day !== shownDay || trip.id !== shownTrip) goTo(map, trip.place);
   shownDay = day;
   shownTrip = trip.id;
@@ -102,7 +113,7 @@ function chooseNear(points, stop) {
 
 function goTo(target, place) {
   if (place?.box) { const [south, west, north, east] = place.box; target.fitBounds([[south, west], [north, east]]); }
-  else if (place) target.setView(at(place), 11);
+  else if (place) target.setView(place, 11);
   else target.setView(...TAIWAN);
 }
 
@@ -135,13 +146,14 @@ export function spotMap({ onMove, onChoose }) {
       open();
       own.invalidateSize({ animate: false });
       pins.clearLayers();
-      found.forEach((place, i) => L.marker(at(place), { title: place.name, alt: `第 ${i + 1} 個結果 ${place.name}`, icon: pinIcon(String(i + 1)) }).on('click', () => onChoose(place)).addTo(pins));
-      if (found.length) { own.fitBounds(found.map(at), { padding: [30, 30], maxZoom: 15 }); return; }
+      const beside = sideBySide(found);
+      found.forEach((place, i) => L.marker(beside(place), { title: place.name, alt: `第 ${i + 1} 個結果 ${place.name}`, icon: pinIcon(String(i + 1)) }).on('click', () => onChoose(place)).addTo(pins));
+      if (found.length) { own.fitBounds(found.map(beside), { padding: [30, 30], maxZoom: 15 }); return; }
       if (spot) {
-        L.marker(at(spot), { draggable: true, autoPan: true, title: '拖曳可以調整位置', alt: '選好的位置', icon: pinIcon('') })
+        L.marker(spot, { draggable: true, autoPan: true, title: '拖曳可以調整位置', alt: '選好的位置', icon: pinIcon('') })
           .on('dragend', ({ target }) => { const { lat, lng } = target.getLatLng().wrap(); onMove({ lat, lng }); }).addTo(pins);
-        if (own._loaded && own.getBounds().contains(at(spot)) && own.getZoom() > 13) return;
-        own.setView(at(spot), 16);
+        if (own._loaded && own.getBounds().contains(spot) && own.getZoom() > 13) return;
+        own.setView(spot, 16);
       } else if (!own._loaded) goTo(own, around);
     },
   };
@@ -160,8 +172,12 @@ export function locate() {
       here = { lat: coords.latitude, lng: coords.longitude, at: Date.now() };
       if (mine) {
         mine.clearLayers();
-        L.circle(here, { radius: coords.accuracy, stroke: false, fillColor: '#1a73e8', fillOpacity: .16, interactive: false }).addTo(mine);
-        L.circleMarker(here, { radius: 8, color: '#fff', weight: 3, fillColor: '#1a73e8', fillOpacity: 1, interactive: false }).addTo(mine);
+        // Whichever way round the stops are shown, now or later.
+        for (const turn of [-360, 0, 360]) {
+          const spot = [here.lat, here.lng + turn];
+          L.circle(spot, { radius: coords.accuracy, stroke: false, fillColor: '#1a73e8', fillOpacity: .16, interactive: false }).addTo(mine);
+          L.circleMarker(spot, { radius: 8, color: '#fff', weight: 3, fillColor: '#1a73e8', fillOpacity: 1, interactive: false }).addTo(mine);
+        }
       }
       resolve(here);
     }, ({ code }) => {
@@ -169,7 +185,7 @@ export function locate() {
     }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 });
   });
 }
-export const showMe = () => locate().then((spot) => { if (mapNode.clientWidth) map.setView(spot, Math.max(map.getZoom(), 15)); }, (error) => toast(error.message));
+export const showMe = () => locate().then((spot) => { if (mapNode.clientWidth) map.setView(at(spot), Math.max(map.getZoom(), 15)); }, (error) => toast(error.message));
 
 export function showConnection() {
   mapNote.textContent = navigator.onLine ? '' : '目前離線，地圖不會更新。行程照樣可以改。';
@@ -185,8 +201,9 @@ export function dotsMap(places) {
     draw() {
       const own = newMap(node);
       whenClosed(node, () => dropMap(own));
-      own.fitBounds(places.map(at), { padding: [24, 24], maxZoom: 12 });
-      for (const place of places) L.circleMarker(at(place), { radius: 7, color: '#fff', weight: 2, fillColor: '#ac3818', fillOpacity: 1 }).bindTooltip(document.createTextNode(`${place.name}（${place.trip}）`)).addTo(own);
+      const beside = sideBySide(places);
+      own.fitBounds(places.map(beside), { padding: [24, 24], maxZoom: 12 });
+      for (const place of places) L.circleMarker(beside(place), { radius: 7, color: '#fff', weight: 2, fillColor: '#ac3818', fillOpacity: 1 }).bindTooltip(document.createTextNode(`${place.name}（${place.trip}）`)).addTo(own);
     },
   };
 }
