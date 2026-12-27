@@ -231,7 +231,7 @@ function ticket(trip, booking) {
       h('h3', {}, title),
       start || finish ? h('div', { className: finish ? 'ready-way' : 'ready-way ready-once' }, start, finish && h('i', {}, kind === '住宿' && nights(booking) > 0 ? h('b', {}, `${nights(booking)} 晚`) : null), finish) : null,
       address ? h('p', {}, address) : null,
-      off ? h('p', { className: 'warning' }, icon('alert'), `${off === 'endDate' ? `${asks.end ?? '結束'}的` : ''}日期不在這趟旅程裡（${core.shortDate(trip.startDate)} 到 ${core.shortDate(trip.endDate)}）。`) : null),
+      off ? h('p', { className: 'warning' }, icon('alert'), `${off === 'endDate' ? `${asks.end ?? '結束'}的` : ''}日期不在這趟旅程裡（${core.daySpan(trip)}）。`) : null),
     h('div', { className: 'ready-stub' },
       code ? h('p', { className: 'ready-code' }, h('small', {}, asks.code), h('strong', {}, code)) : null,
       code ? h('button', { id: `copy-${id}`, className: 'soft', 'aria-label': `複製${asks.code} ${code}`, onclick: () => copy(code) }, '複製') : null,

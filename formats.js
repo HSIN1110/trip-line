@@ -6,7 +6,7 @@ export function tripText(trip) {
     const stops = trip.stops.filter((s) => s.date === date).map((s) => `${s.time} ${s.name}`.trim());
     return [`第 ${i + 1} 天 ${core.shortDate(date)}（${core.weekday(date)}）`, ...(stops.length ? stops : ['未安排'])].join('\n');
   });
-  return [`${trip.name}\n${trip.startDate.replaceAll('-', '/')} 到 ${core.shortDate(trip.endDate)}`, ...days].join('\n\n');
+  return [`${trip.name}\n${core.daySpan(trip, trip.startDate.replaceAll('-', '/'))}`, ...days].join('\n\n');
 }
 
 export function settlementText(trip) {

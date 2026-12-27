@@ -23,6 +23,8 @@ export function tripDays({ startDate, endDate }) {
 }
 
 export const shortDate = (date) => `${Number(date.slice(5, 7))}/${Number(date.slice(8))}`;
+// From the first day to the last, or the one day a short trip has.
+export const daySpan = ({ startDate, endDate }, first = shortDate(startDate)) => (startDate === endDate ? first : `${first} 到 ${shortDate(endDate)}`);
 export const weekday = (date) => '日一二三四五六'[new Date(date + 'T00:00:00Z').getUTCDay()];
 const daysBetween = (from, to) => Math.round((Date.parse(to + 'T00:00:00Z') - Date.parse(from + 'T00:00:00Z')) / DAY_MS);
 export const addDays = (date, days) => new Date(Date.parse(date + 'T00:00:00Z') + days * DAY_MS).toISOString().slice(0, 10);

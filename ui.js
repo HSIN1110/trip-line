@@ -91,7 +91,7 @@ export function toastNext(message) {
 export const LINES = ['#b3273e', '#2563a8', '#23745a', '#95590d', '#67489c', '#1b7280', '#8c4f3a'];
 export const colorAt = (index) => LINES[index % LINES.length];
 export const dayColor = (trip, date) => colorAt(core.tripDays(trip).indexOf(date));
-export const dateRange = (trip) => `${trip.startDate.replaceAll('-', '/')} 到 ${core.shortDate(trip.endDate)}，共\u00a0${core.tripDays(trip).length}\u00a0天`;
+export const dateRange = (trip) => `${core.daySpan(trip, trip.startDate.replaceAll('-', '/'))}，共\u00a0${core.tripDays(trip).length}\u00a0天`;
 export const dayLabel = (date) => `${core.shortDate(date)}（${core.weekday(date)}）`;
 
 const two = (n) => String(n).padStart(2, '0');
