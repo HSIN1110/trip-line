@@ -3,6 +3,7 @@ import * as core from './core.js';
 import { publicName, publicTitle } from './wording.js';
 
 const MOST = 200;
+const LONGEST_LINE = 2000; // More than a name and a note can hold, and never slow to read.
 
 export function question(trip, wishes = '') {
   const days = core.tripDays(trip);
@@ -53,16 +54,56 @@ function inFigures(line) {
   const range = /[-–—~～至到]/.test(spoken);
   return spoken.replace(SPOKEN, clock) + (range ? rest.replace(SPOKEN, clock).replace(/^(\d{1,2}:\d{2})(?=\S)/, '$1 ') : ` ${rest}`);
 }
-const TIMED = new RegExp(`(?:^|\\s)(?:(${HALF})\\s*)?([01]?\\d|2[0-3])[:：]([0-5]\\d)\\s*(${LATIN})?(?:\\s*[-–—~～至到]\\s*(${HALF})?\\s*(\\d{1,2})[:：](\\d{2})\\s*(${LATIN})?)?[\\s:：,，、|｜>→➜➔)）\\]】–—-]*(.+)$`, 'i');
+const TIMED = new RegExp(`(?:^|\\s)(?:(${HALF})\\s*[（(]?\\s*)?([01]?\\d|2[0-3])[:：]([0-5]\\d)\\s*(${LATIN})?(?:\\s*[-–—~～至到]\\s*(${HALF})?\\s*(\\d{1,2})[:：](\\d{2})\\s*(${LATIN})?)?(?:左右|前後)?[\\s:：,，、>→➜➔)）\\]】–—-]*(.+)$`, 'i');
+// 09:00 – 11:00 with nothing else: the line below says where.
+const ALONE = new RegExp(`^(?:(?:${HALF})\\s*)?[（(]?\\s*\\d{1,2}[:：]\\d{2}\\s*(?:${LATIN})?(?:\\s*[-–—~～至到]\\s*(?:${HALF})?\\s*\\d{1,2}[:：]\\d{2}\\s*(?:${LATIN})?)?(?:左右|前後)?[\\s\\p{P}\\p{S}]*$`, 'iu');
 
-// 金閣寺（鹿苑寺）（景點，待90分）順路: of several brackets the one that says what kind of place it is, or how long one stays.
+// Bold marks and columns stay in a line as blanks of two uncommon kinds, so that only what reads the place needs to know.
+const BOLD = '\v';
+const COLUMN = '\f';
+const SIMPLE = { 景点: '景點', 餐饮: '餐飲', 购物: '購物', 小时: '小時' };
+const NUMBERED = new RegExp(`^\\d{1,2}\\s*[.、．)）]\\s*(?=(?:${HALF})?\\s*\\d{1,2}\\s*[:：點点])`);
+// Bullets, brackets, numbers and little pictures in front say nothing.
+const tidy = (raw) => raw.replace(/[（(][^（()）]*[）)]/g, (inside) => inside.replace(/[|｜]/g, '，')).replaceAll('**', BOLD).replace(/[|｜]/g, COLUMN)
+  .replace(/[*_`#]/g, ' ').replace(/景点|餐饮|购物|小时/g, (word) => SIMPLE[word]).replace(/^(?:[\s\p{P}\p{S}\p{M}\p{No}\u200d]|\d\ufe0f?\u20e3)+/u, '').replace(NUMBERED, '').trim();
+
+// ⚠️ 16:00 後人比較多, or 營業時間 09:00–17:00: a time, but nowhere to go.
+const WARNING = /^[\s\p{P}]*[⚠💡❗‼ℹ🔔※]/u;
+const WORDS = '提醒|注意|備註|建議|記得|營業|開放|售票|首班|末班|以上|如果|需要|最晚|tips?\\b|note\\b';
+const ASIDE = new RegExp(`^(?:小|貼心)*(?:${WORDS})|(?:${WORDS})[^（()）]{0,5}$`, 'i'); // in front of the time
+
 const KIND = new RegExp(`^\\s*(?:${core.KINDS.join('|')})\\s*(?:[，,、/]|$)`);
-function readPlace(rest) {
-  const all = [...rest.matchAll(/[（(]([^（()）]*)[）)]/g)];
-  const about = all.find(([, inside]) => KIND.test(inside)) ?? all.find(([, inside]) => /待\s*\d/.test(inside));
-  if (about) return [rest.slice(0, about.index), about[1], rest.slice(about.index + about[0].length)];
-  return rest.match(/^([^（(]+)(?:[（(]([^）)]*)[）)])?(.*)$/s)?.slice(1) ?? [];
+const LONG = /^(?:待|停留|約|\s)*\d+(?:\.\d+)?\s*個?半?\s*(?:分|小時)/;
+// What is in bold in front of a colon and is no name: **午餐**：錦市場
+const LABEL = /^(?:早餐|早午餐|午餐|下午茶|點心|晚餐|宵夜|住宿|入住|退房|飯店|旅館|民宿|交通|移動|搭車|景點|活動|行程|地點|餐飲|餐廳|美食|購物|伴手禮|前往|抵達|出發|集合|自由活動|第.{1,2}站|上午|早上|中午|下午|傍晚|晚上)\d*$/;
+// 金閣寺（鹿苑寺）（景點，待90分）順路: of several brackets the one that says what kind of place it is, or how long one stays.
+function aboutOf(text) {
+  const all = [...text.matchAll(/[（(]([^（()）]*)[）)]/g)];
+  return all.find(([, inside]) => KIND.test(inside)) ?? all.find(([, inside]) => /待\s*\d/.test(inside));
 }
+// The name, what the brackets say, and what comes after.
+function readPlace(rest) {
+  const cells = rest.split(COLUMN).filter((cell) => /[\p{L}\p{N}]/u.test(cell));
+  if (cells.length > 1) {
+    const says = (cell) => { const bare = cell.replaceAll(BOLD, '').trim(); return core.KINDS.includes(bare) || LONG.test(bare); };
+    const [place = '', ...others] = cells.filter((cell) => !says(cell));
+    const [name, inside = '', after = ''] = readPlace(place);
+    return [name, [inside, ...cells.filter(says)].join('，'), [after, ...others].map((part) => part.replaceAll(BOLD, '').trim()).filter(Boolean).join('，')];
+  }
+  const [bold, ...others] = (cells[0] ?? rest.replaceAll(COLUMN, ' ')).split(BOLD);
+  const text = [bold, ...others].join('');
+  const name = bold.replace(/[\s:：]+$/, '');
+  // An odd number of marks: the first one closes what began before the name.
+  if (others.length % 2 && name && !LABEL.test(name) && (/[:：]\s*$/.test(bold) || /^[\s:：,，–—-]+[^\s:：,，–—（(-]/.test(others.join('')))) {
+    const more = others.join('').replace(/^[\s:：,，–—-]+/, '');
+    const about = aboutOf(more);
+    return [name, about?.[1] ?? '', about ? more.replace(about[0], '') : more];
+  }
+  const about = aboutOf(text);
+  if (about) return [text.slice(0, about.index), about[1], text.slice(about.index + about[0].length)];
+  return text.match(/^([^（(]+)(?:[（(]([^）)]*)[）)])?(.*)$/s)?.slice(1) ?? [];
+}
+const PICTURES = /^(?:[\p{Extended_Pictographic}\p{Regional_Indicator}\p{M}\u200d]|\s)+(?=\S)/u;
 function stayOf(inside) {
   const [, hours = 0, half, more] = inside.match(/(\d+(?:\.\d+)?)\s*個?(半)?\s*小時(半)?/) ?? [];
   const [, minutes = 0] = inside.match(/(\d+)\s*分/) ?? [];
@@ -95,18 +136,23 @@ export function readAnswer(text, trip) {
   const days = core.tripDays(trip);
   const stops = [];
   let date = days[0];
+  let alone = '';
   for (const raw of text.slice(0, 40000).split('\n')) {
-    // Bullets, brackets and little pictures in front say nothing.
-    const line = inFigures(raw.replace(/[*_`#|]/g, ' ').replace(/^[\s\p{P}\p{S}\p{M}\u200d]+/u, '').trim());
+    let line = inFigures(tidy(raw.slice(0, LONGEST_LINE)));
+    if (!line || WARNING.test(raw)) continue;
     const day = dayOf(line, days);
-    if (day !== undefined) { date = day; if (!/\d{1,2}[:：]\d{2}/.test(line)) continue; }
+    const timed = /\d{1,2}[:：]\d{2}/.test(line);
+    if (day !== undefined) { date = day; alone = ''; if (!timed) continue; }
+    if (ALONE.test(line)) { alone = line; continue; }
+    if (!timed) line = `${alone} ${line}`;
+    alone = '';
     const found = line.match(TIMED);
-    if (!found || !date) continue;
+    if (!found || !date || (day === undefined && ASIDE.test(line.slice(0, found.index)))) continue;
     const [, half, hours, minutes, latin, endWord, endHour, endMinutes, endHalf, rest] = found;
     const [before, inside = '', after = ''] = readPlace(rest);
     const hour = hourOf(hours, half ?? latin, endHalf && { hour: Number(endHour), half: endHalf });
-    const name = before?.trim().replace(/[：:，,。]+$/, '');
-    if (!name) continue;
+    const name = before?.replace(PICTURES, '').trim().replace(/[：:，,。]+$/, '');
+    if (!/[\p{L}\p{N}\p{So}]/u.test(name ?? '')) continue;
     const kind = core.KINDS.find((k) => inside.includes(k));
     const stay = stayOf(inside) || (kind === '住宿' ? 0 : spanOf(hour * 60 + Number(minutes), endWord ?? endHalf, endHour, endMinutes));
     // The question gave the names without their codes, so that is how they come back.
