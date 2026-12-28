@@ -61,6 +61,16 @@ export function openTalk(trip, date) {
     try { ear.start(); } catch { ear.onend(); }
   }
 
+  // Closed or typed instead: half a sentence that was heard by then must not do anything any more.
+  function stopListening() {
+    if (!ear) return;
+    const unwanted = ear;
+    ear = null;
+    unwanted.onresult = unwanted.onerror = unwanted.onend = null;
+    unwanted.abort();
+    showMic(false);
+  }
+
   const again = () => { answer(tryThese()); say(READY); if (Ear) listen(); else { input.value = ''; input.focus(); } };
   const tryThese = () => h('ol', {}, ...examples(now(), day).map((text) => h('li', {}, h('button', { type: 'button', onclick: () => hear(text) }, text))));
   const button = (text, run, className = 'primary') => h('button', { type: 'button', className, onclick: run }, text);
@@ -187,8 +197,8 @@ export function openTalk(trip, date) {
   }
 
   showMic(false);
-  const form = h('form', { className: 'with-button', noValidate: true, onsubmit: (event) => { event.preventDefault(); ear?.abort(); if (input.value.trim()) hear(input.value); else input.focus(); } }, input, h('button', { className: 'primary' }, '送出'));
+  const form = h('form', { className: 'with-button', noValidate: true, onsubmit: (event) => { event.preventDefault(); stopListening(); if (input.value.trim()) hear(input.value); else { say(READY); input.focus(); } } }, input, h('button', { className: 'primary' }, '送出'));
   openSheet('用講的', [h('div', { className: 'talk', style: `--line:${date ? dayColor(trip, date) : '#7a5200'}` }, board, mic, Ear ? null : words(KEYBOARD), form, reply, words('說話由手機或瀏覽器轉成文字；行程留在這支手機，不會傳出去。'))]);
   answer(tryThese());
-  $dialog.addEventListener('close', () => ear?.abort(), { once: true });
+  $dialog.addEventListener('close', stopListening, { once: true });
 }
