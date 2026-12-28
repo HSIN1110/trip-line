@@ -8,6 +8,7 @@ const TAIWAN = [[23.7, 121], 7];
 const IDEA_COLOR = colorAt(3);
 const TILES = ['https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' }];
 const WORDS = { zoomInTitle: '放大', zoomOutTitle: '縮小' };
+const FIT = { padding: [40, 40], maxZoom: 15 };
 
 function newMap(node, options = {}) {
   const map = L.map(node, { zoomControl: false, ...options });
@@ -47,11 +48,24 @@ let map;
 let at = sideBySide([]); // on the big one, as it is now
 let layer;
 let mine;
+let shown = []; // the places that are to be in view
+let fitted; // the view that has them all, unless there are none
 let shownDay;
 let shownTrip;
 let latest;
 let act = {};
 let picking;
+
+const wholeDay = () => map._getBoundsCenterZoom(shown.map(at), FIT);
+const looksAt = ({ center, zoom }) => map.getZoom() === zoom && map.latLngToContainerPoint(center).distanceTo(map.getSize().divideBy(2)) < 3;
+// The phone was turned, or the window changed. Someone who has moved the map keeps what they were looking at.
+function refit() {
+  map._onZoomTransitionEnd(); // Had it only been on its way to the whole day, it is there now.
+  map.invalidateSize({ animate: false });
+  if (!fitted || !looksAt(fitted)) return;
+  fitted = wholeDay();
+  if (!looksAt(fitted)) map.setView(fitted.center, fitted.zoom, { animate: false });
+}
 
 export function drawMap(view, handlers) {
   const { trip, date, ideas } = view;
@@ -68,7 +82,7 @@ export function drawMap(view, handlers) {
     });
     map.on('dblclick', () => clearTimeout(picking));
     // A tablet turned on its side, or a window made wider, shows the map beside the list without the page being drawn anew.
-    new ResizeObserver(() => { if (shownDay === null && mapNode.clientWidth) drawMap(latest, act); }).observe(mapNode);
+    new ResizeObserver(() => { if (mapNode.clientWidth) { if (shownDay === null) drawMap(latest, act); else refit(); } }).observe(mapNode);
   }
   clearTimeout(picking);
   showConnection();
@@ -79,7 +93,7 @@ export function drawMap(view, handlers) {
   const color = ideas ? IDEA_COLOR : dayColor(trip, date);
   const stops = ideas ? trip.ideas ?? [] : trip.stops.filter((s) => s.date === date);
   const points = stops.map((stop, i) => ({ stop, number: ideas ? '★' : String(i + 1) })).filter(({ stop }) => located(stop));
-  const shown = points.length ? points.map(({ stop }) => stop) : trip.stops.filter(located);
+  shown = points.length ? points.map(({ stop }) => stop) : trip.stops.filter(located);
   at = sideBySide(shown);
   if (!ideas) points.slice(1).forEach(({ stop }, i) => drawWay(points[i].stop, stop, color));
   for (const { stop, number } of points) {
@@ -90,8 +104,8 @@ export function drawMap(view, handlers) {
     pin.style.setProperty('--line', color);
   }
   const day = `${trip.id}/${ideas ? 'ideas' : date}/${points.map(({ stop }) => `${stop.id}${stop.lat}${stop.lng}`).sort()}`;
-  if (shown.length) { if (day !== shownDay) map.fitBounds(shown.map(at), { padding: [40, 40], maxZoom: 15 }); }
-  else if (day !== shownDay || trip.id !== shownTrip) goTo(map, trip.place);
+  if (shown.length) { if (day !== shownDay) { fitted = wholeDay(); map.setView(fitted.center, fitted.zoom); } }
+  else if (day !== shownDay || trip.id !== shownTrip) { fitted = null; goTo(map, trip.place); }
   shownDay = day;
   shownTrip = trip.id;
 }

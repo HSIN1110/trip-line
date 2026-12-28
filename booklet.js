@@ -312,7 +312,7 @@ function moneyUnits({ pen, look, trip }) {
   const { spent, remaining, byCategory } = core.budgetSummary(trip);
   const color = (category) => look.lines[core.CATEGORIES.indexOf(category) % look.lines.length];
   const units = [{ height: trip.budget ? 226 : 150, draw(ctx, y) {
-    const [label, amount] = !trip.budget ? ['已花', spent] : remaining < 0 ? ['已超支', -remaining] : ['還可以花', remaining];
+    const [label, amount] = !trip.budget ? ['已花', spent] : remaining < 0 ? ['已超支', -remaining] : ['預算還剩', remaining];
     put(ctx, label, MARGIN, y + 32, text(29), look.muted);
     put(ctx, money(amount), MARGIN, y + 104, figure(70), remaining < 0 && trip.budget ? look.action : look.ink);
     if (!trip.budget) return;

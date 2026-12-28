@@ -39,7 +39,7 @@ export function budgetView(trip, date) {
   const days = core.tripDays(trip).map((d) => ({ date: d, items: trip.expenses.filter((e) => e.date === d) }));
   const sum = (items) => items.reduce((total, e) => total + e.amount, 0);
   return h('main', { className: 'budget' },
-    h('p', {}, planned ? (remaining < 0 ? '已超支' : '還可以花') : '已花'),
+    h('p', {}, planned ? (remaining < 0 ? '已超支' : phase === 'after' ? '預算還剩' : '還可以花') : '已花'),
     h('p', { className: planned && remaining < 0 ? 'remaining over' : 'remaining' }, money(main)),
     about(main, trip) ? h('p', { className: 'converted' }, about(main, trip)) : null,
     planned ? gauge(spent / trip.budget, { title: '預算用了多少', detail: `已花 ${money(spent)}，預算 ${money(trip.budget)}` }) : h('p', {}, '還沒設預算。想設的話，按「更多」，再選「編輯旅程」。'),

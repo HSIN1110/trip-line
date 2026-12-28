@@ -37,7 +37,7 @@ export async function freshWeather(spot, date, today) {
   const key = weatherKey(spot, date);
   const { days, phase } = core.tripPhase({ startDate: date, endDate: date }, today);
   if (phase === 'after' || days > 15) return null;
-  if (Date.now() - (recall(WEATHER)[key]?.at ?? 0) < 3 * HOUR) return null;
+  if (Math.abs(Date.now() - (recall(WEATHER)[key]?.at ?? 0)) < 3 * HOUR) return null; // The clock may have been ahead then.
   if (!asking.has(key)) {
     const [latitude, longitude] = key.split(',');
     asking.set(key, ask(withQuery('https://api.open-meteo.com/v1/forecast', {
@@ -66,7 +66,7 @@ export function ratesDate(...currencies) {
 let ratesAsked = 0;
 // Published once a day. Resolves to whether there is something new to show.
 export async function freshRates() {
-  if (Date.now() - (recall(RATES).at ?? 0) < 24 * HOUR || Date.now() - ratesAsked < HOUR / 6) return false;
+  if (Math.abs(Date.now() - (recall(RATES).at ?? 0)) < 24 * HOUR || Date.now() - ratesAsked < HOUR / 6) return false;
   ratesAsked = Date.now();
   try {
     const { result, rates } = await ask(`https://open.er-api.com/v6/latest/${HOME}`);

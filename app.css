@@ -394,6 +394,7 @@ input[type="date"], input[type="time"] { -webkit-appearance: none; appearance: n
 .pair:has(select[name="date"]) { grid-template-columns: 1.2fr 1fr; }
 dialog select { padding-right: 4px; }
 @media (max-width: 345px) { .pair:has(select[name="date"]) { grid-template-columns: 1fr; gap: 0; } }
+@media (max-width: 230px) { .pair.money { grid-template-columns: 1fr; gap: 0; } }
 .pair > * { min-width: 0; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 24px; }
 .actions .danger { margin-left: auto; }
