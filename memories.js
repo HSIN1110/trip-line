@@ -51,11 +51,14 @@ export function tripRecap(trip) {
   const days = core.tripDays(trip);
   const ways = days.flatMap((date) => { const stops = been.filter((s) => s.date === date); return stops.slice(1).map((stop, i) => wayTo(trip, stops[i], stop)); }).filter((way) => way?.km);
   const km = (by) => ways.filter((way) => (by === 'walk') === (way.by === 'walk')).reduce((sum, way) => sum + way.km, 0);
+  // Half way through, the days to come are not over yet, nor is what was already paid for them part of a usual day.
+  const gone = days.filter((date) => date <= today()).length;
+  const perDay = Math.round(trip.expenses.filter((e) => e.date <= today()).reduce((sum, e) => sum + e.amount, 0) / gone);
   const { spent, byCategory } = core.budgetSummary(trip);
   const [most] = [...byCategory].sort((a, b) => b.amount - a.amount);
   const busiest = days.map((date) => ({ date, count: been.filter((s) => s.date === date).length })).sort((a, b) => b.count - a.count)[0];
   const photos = [...new Set([...trip.stops.flatMap((s) => s.photos ?? []), ...(trip.diary ?? []).flatMap((page) => page.photos ?? [])])];
-  return { days: days.length, been: been.length, walked: km('walk'), rode: km('ride'), spent, perDay: Math.round(spent / days.length), most, busiest: busiest.count > 1 ? busiest : null, photos };
+  return { days: gone, soFar: gone < days.length, been: been.length, walked: km('walk'), rode: km('ride'), flew: ways.some((way) => way.far), spent, perDay, most, busiest: busiest.count > 1 ? busiest : null, photos };
 }
 
 export function showRecap(trip) {
@@ -66,9 +69,9 @@ export function showRecap(trip) {
     h('p', { className: 'when' }, dateRange(trip)),
     h('ul', { className: 'figures' },
       figure(String(recap.days), '天', '一起走過'), figure(String(recap.been), '站', '去過的地方'),
-      recap.walked >= .1 ? figure(far(recap.walked), '公里', '大約走路') : null, recap.rode >= 1 ? figure(far(recap.rode), '公里', '大約搭車') : null,
+      recap.walked >= .1 ? figure(far(recap.walked), '公里', '大約走路') : null, recap.rode >= 1 ? figure(far(recap.rode), '公里', recap.flew ? '大約搭車或搭飛機' : '大約搭車') : null,
       recap.photos.length ? figure(String(recap.photos.length), '張', '照片') : null),
-    recap.spent ? h('p', {}, `總共花了 ${core.formatAmount(recap.spent, trip.currency)}，平均一天 ${core.formatAmount(recap.perDay, trip.currency)}。花最多的是${recap.most.category}。`) : null,
+    recap.spent ? h('p', {}, `總共花了 ${core.formatAmount(recap.spent, trip.currency)}${recap.perDay ? `，${recap.soFar ? '到今天' : ''}平均一天 ${core.formatAmount(recap.perDay, trip.currency)}` : ''}。花最多的是${recap.most.category}。`) : null,
     recap.busiest ? h('p', {}, `最忙的一天是 ${dayLabel(recap.busiest.date)}，去了 ${recap.busiest.count} 個地方。`) : null,
     recap.photos.length ? photoStrip(recap.photos.slice(0, 24)) : null,
     ...(trip.diary ?? []).filter((page) => page.text).map((page) => h('section', { className: 'diary' }, h('h3', {}, dayLabel(page.date)), h('p', { className: 'note' }, page.text))),

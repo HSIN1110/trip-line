@@ -30,7 +30,8 @@ export function budgetView(trip, date) {
   const planned = trip.budget > 0;
   const main = planned ? remaining : spent;
   // On the way, a cost is most likely today's, whichever day was looked at last.
-  const when = core.tripPhase(trip, today()).phase === 'during' ? today() : date;
+  const { phase } = core.tripPhase(trip, today());
+  const when = phase === 'during' ? today() : date;
   const daily = core.dailyAllowance(trip, today());
   const foreign = trip.currency !== HOME || trip.expenses.some((e) => e.foreign);
   const ratedOn = foreign ? ratesDate(trip.currency, HOME, ...trip.expenses.flatMap((e) => (e.foreign ? [e.foreign.currency] : []))) : 0;
@@ -42,7 +43,7 @@ export function budgetView(trip, date) {
     h('p', { className: planned && remaining < 0 ? 'remaining over' : 'remaining' }, money(main)),
     about(main, trip) ? h('p', { className: 'converted' }, about(main, trip)) : null,
     planned ? gauge(spent / trip.budget, { title: '預算用了多少', detail: `已花 ${money(spent)}，預算 ${money(trip.budget)}` }) : h('p', {}, '還沒設預算。想設的話，按「更多」，再選「編輯旅程」。'),
-    daily?.days > 1 ? h('p', { className: 'daily' }, `還有 ${daily.days} 天，平均每天可以花 ${money(daily.amount)}`) : null,
+    daily?.days > 1 ? h('p', { className: 'daily' }, `${phase === 'before' ? '這趟' : '還有'} ${daily.days} 天，平均每天可以花 ${money(daily.amount)}`) : null,
     h('div', { className: 'softs' },
       h('button', { id: 'add-expense', className: 'primary', onclick: () => editExpense(trip, { date: when }) }, icon('plus'), '新增花費'),
       trip.expenses.length ? h('button', { id: 'report', className: 'soft', onclick: () => exportReport(trip) }, '匯出報表') : null),

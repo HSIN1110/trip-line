@@ -37,12 +37,12 @@ const abroad = (from, to) => Boolean(from.country && to.country) && from.country
 
 export const faster = (km) => (km > 100 ? '搭高鐵、快車或飛機' : '搭高鐵或快車');
 
-// `{ km, minutes, loose }`, with null for minutes nobody can tell, or null where all of it would be nonsense, such as 300 km
-// on foot.
+// `{ km, minutes, loose }`, or null where all of it would be nonsense, such as 300 km on foot. Where it may well be a plane,
+// which is `far`, the minutes are null: nobody can tell.
 export function estimate(from, to, by) {
   const straight = distanceKm(from, to);
   if (!(by in MOVES) || straight > LIMITS[by]) return null;
   const km = straight * 1.25 + Math.min(3, straight * .1);
-  if (by === 'transit' && straight > (abroad(from, to) ? LONG : BY_PLANE)) return { km, minutes: null, loose: true };
+  if (by === 'transit' && straight > (abroad(from, to) ? LONG : BY_PLANE)) return { km, minutes: null, loose: true, far: true };
   return { km, minutes: nicely(km / pace(by, km) * 60 + EXTRA[by]), loose: by === 'transit' && express(from, to, straight) };
 }
