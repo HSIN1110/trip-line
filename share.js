@@ -252,8 +252,8 @@ function destination(start, onChoose) {
     results.replaceChildren(...(places ?? []).map((found) => h('li', {}, h('button', { type: 'button', onclick: () => choose(found) }, h('b', {}, icon('now')), h('span', {}, h('strong', {}, found.name), found.detail)))));
   } }, '找');
   input.addEventListener('input', () => { if (place && input.value.trim() !== place.name) { place = null; status.textContent = ''; } results.replaceChildren(); });
-  // Enter looks it up instead of sending the whole form.
-  input.addEventListener('keydown', (event) => { if (event.key === 'Enter' && input.value.trim() && !place) { event.preventDefault(); find.click(); } });
+  // Enter looks it up instead of sending the whole form. The one that only picks the characters comes as 229.
+  input.addEventListener('keydown', (event) => { if (event.key === 'Enter' && event.keyCode !== 229 && input.value.trim() && !place) { event.preventDefault(); find.click(); } });
   return {
     node: h('div', { className: 'place goal' }, h('div', { className: 'with-button' }, name, find), status, results),
     place: () => place,

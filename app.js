@@ -104,9 +104,9 @@ addEventListener('click', (event) => {
   tapped = { at: event.timeStamp, x: event.clientX, y: event.clientY, name };
 }, true);
 
-// A phone keeps the app open for days: catch up when it comes back to the front.
+// A phone keeps the app open for days, a computer overnight: catch up when it comes back to the front, or a day begins.
 let lastDay = today();
-document.addEventListener('visibilitychange', () => {
+function catchUp() {
   if (document.hidden || $dialog.open) return;
   const current = route();
   const [was, now] = [lastDay, today()];
@@ -115,8 +115,14 @@ document.addEventListener('visibilitychange', () => {
   if (now === was) refreshSign();
   else if (current?.date === was && core.tripDays(current.trip).includes(now)) go(current.trip, now, current.tab);
   else redraw();
-});
-setInterval(() => { if (!document.hidden) { refreshSign(); announce(); } }, 20000);
+}
+document.addEventListener('visibilitychange', catchUp);
+setInterval(() => {
+  if (document.hidden) return;
+  if (today() === lastDay) refreshSign();
+  else if (document.activeElement?.id !== 'add-item') catchUp(); // while one types, the new day can wait
+  announce();
+}, 20000);
 
 // iPhones slide the keyboard over the page without telling the layout; this lifts the sheet above it. Some of them go on
 // reporting a keyboard that has gone, so the report only counts while a field that needs one is in use.
