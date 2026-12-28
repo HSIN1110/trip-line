@@ -1,6 +1,6 @@
 // Finds places by name. Wikidata knows what people in Taiwan call the sights of the world; OpenStreetMap knows the shops,
 // stations and streets. Both are asked only when someone presses the button, never while typing.
-import { ask, withQuery } from './ask.js';
+import { ask, withQuery, within } from './ask.js';
 import { distanceKm } from './core.js';
 import { COUNTRIES } from './countries.js';
 import { DESTINATIONS, boxAround } from './destinations.js';
@@ -194,7 +194,7 @@ const viewbox = ([south, west, north, east]) => [west, south, east, north].join(
 const WITHIN = { HK: 'cn', MO: 'cn', GU: 'us', MP: 'us' };
 
 async function search(query, { area: areaText, near: around, country }) {
-  const signal = AbortSignal.timeout(10000);
+  const signal = within(10000);
   let words = wordsOf(query);
   let area = areaText.trim() ? readArea(areaText) : null;
   // 清水寺 京都 can be typed as one, too.
@@ -285,7 +285,7 @@ export async function findDestination(query) {
   const known = destinationNamed(typed);
   if (known) return [asDestination(known)];
   return once(`to ${typed}`, async () => {
-    const signal = AbortSignal.timeout(10000);
+    const signal = within(10000);
     const words = wordsOf(typed);
     const [names, map] = await Promise.allSettled([fromWikidata(words[0], signal), fromNominatim({ q: typed, layer: 'address,natural' }, signal)]);
     const towns = (map.value ?? []).filter((p) => !p.dull && ['boundary', 'place', 'natural', 'water'].includes(p.kind)).map((p) => ({ ...p, box: outline(p) }));

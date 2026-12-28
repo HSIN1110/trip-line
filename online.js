@@ -1,4 +1,5 @@
 // Two of the free public services: weather and exchange rates. The plan itself never leaves the device.
+import { within } from './ask.js';
 import * as core from './core.js';
 
 const WEATHER = 'trip-line-weather';
@@ -14,7 +15,7 @@ const recall = (key) => {
 };
 const keep = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* it can be fetched again */ } };
 async function ask(url) {
-  const response = await fetch(url, { signal: AbortSignal.timeout(10000) });
+  const response = await fetch(url, { signal: within(10000) });
   if (!response.ok) throw new Error(`${new URL(url).hostname} ${response.status}`);
   return response.json();
 }

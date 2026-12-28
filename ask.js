@@ -8,9 +8,17 @@ export const withQuery = (url, query) => `${url}?${new URLSearchParams(query)}`;
 const sleep = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 const lines = new Map();
 
+// A signal to give up after so many milliseconds. iOS 15 has no AbortSignal.timeout.
+export function within(ms) {
+  if (AbortSignal.timeout) return AbortSignal.timeout(ms);
+  const patience = new AbortController();
+  setTimeout(() => patience.abort(), ms);
+  return patience.signal;
+}
+
 // `gap` is the time between the start of two questions to the same service, in milliseconds. The answer to a question that
 // makes no sense to the service (400) is passed on as well: it says why. Fails with a message to show.
-export async function ask(url, { gap = 1100, signal = AbortSignal.timeout(10000), headers = {} } = {}) {
+export async function ask(url, { gap = 1100, signal = within(10000), headers = {} } = {}) {
   const { host } = new URL(url);
   if (!lines.has(host)) lines.set(host, { last: null, next: 0, rest: 0 });
   const line = lines.get(host);

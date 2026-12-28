@@ -112,3 +112,4 @@ main.ready { max-width: 1120px; padding: 0 16px 28px; overflow: hidden; }
   .ready-parts { display: none; }
   .ready-items label { margin-left: -12px; width: 56px; }
 }
+@supports not (color: color-mix(in srgb, red, red)) { .ready-numbers a { border: 1px solid var(--field); } }

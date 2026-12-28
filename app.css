@@ -53,6 +53,7 @@ h1:focus-visible, h2:focus-visible { outline: none; }
 .signal { background: var(--signal); color: var(--on-signal); }
 .outline { border: 2px solid currentColor; }
 .soft { min-height: 44px; padding: 0 14px; border: 1px solid color-mix(in srgb, var(--field) 65%, transparent); color: var(--ink); font-size: 14px; font-weight: 600; }
+@supports not (color: color-mix(in srgb, red, red)) { .soft { border: 1px solid var(--field); } } /* iOS 15 cannot mix colours */
 .plain { padding: 0 8px; color: var(--action); font-size: 14px; font-weight: 600; }
 .quiet { padding: 0 12px; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 5px; }
 .danger { color: var(--danger); }
@@ -527,3 +528,10 @@ form > .quiet { margin-left: -12px; }
   .sheet .route { margin-right: -28px; margin-left: -28px; padding: 0 28px; }
 }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition: none !important; } dialog[open] { animation: none; } }
+
+/* Where colours cannot be mixed, lines on dark ground are as light as the words. */
+@supports not (color: color-mix(in srgb, red, red)) {
+  .leaflet-container .leaflet-control-attribution { background: var(--paper); }
+  .hero:is(.photo, .night) .segment { --hue: currentcolor; }
+  @media (prefers-color-scheme: dark) { [style*="--line"], .hero.drawn .segment { --hue: currentcolor; } }
+}

@@ -4,6 +4,21 @@ import { icon as appIcon } from './ui.js';
 
 const TEXT = '"Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif';
 const FIGURE = `"DIN Alternate", Bahnschrift, "Roboto Condensed", sans-serif-condensed, ${TEXT}`;
+
+// iOS 15 cannot draw rounded boxes by itself. The corners go around from the upper left one.
+for (const { prototype } of [CanvasRenderingContext2D, Path2D]) {
+  prototype.roundRect ??= function roundRect(x, y, width, height, radii) {
+    const [a, b = a, c = a, d = b] = [radii].flat();
+    const fit = Math.min(1, width / (a + b), width / (c + d), height / (b + c), height / (d + a));
+    this.moveTo(x + a * fit, y);
+    this.arcTo(x + width, y, x + width, y + height, b * fit);
+    this.arcTo(x + width, y + height, x, y + height, c * fit);
+    this.arcTo(x, y + height, x, y, d * fit);
+    this.arcTo(x, y, x + width, y, a * fit);
+    this.closePath();
+  };
+}
+
 export const text = (size, weight = 400) => `${weight} ${size}px ${TEXT}`;
 export const figure = (size, weight = 700) => `${weight} ${size}px ${FIGURE}`;
 
