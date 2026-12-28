@@ -40,7 +40,8 @@ export function budgetView(trip, date) {
   const sum = (items) => items.reduce((total, e) => total + e.amount, 0);
   return h('main', { className: 'budget' },
     h('p', {}, planned ? (remaining < 0 ? '已超支' : phase === 'after' ? '預算還剩' : '還可以花') : '已花'),
-    h('p', { className: planned && remaining < 0 ? 'remaining over' : 'remaining' }, money(main)),
+    // Millions of dong would break in the middle of the number where letters are set large.
+    h('p', { className: ['remaining', planned && remaining < 0 ? 'over' : '', money(main).length > 13 ? 'long' : ''].filter(Boolean).join(' ') }, money(main)),
     about(main, trip) ? h('p', { className: 'converted' }, about(main, trip)) : null,
     planned ? gauge(spent / trip.budget, { title: '預算用了多少', detail: `已花 ${money(spent)}，預算 ${money(trip.budget)}` }) : h('p', {}, '還沒設預算。想設的話，按「更多」，再選「編輯旅程」。'),
     daily?.days > 1 ? h('p', { className: 'daily' }, `${phase === 'before' ? '這趟' : '還有'} ${daily.days} 天，平均每天可以花 ${money(daily.amount)}`) : null,

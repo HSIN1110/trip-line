@@ -85,9 +85,9 @@ function dayIn(text, { trip, date, today }) {
   return meant ? { whole, date: meant } : { whole, outside: true };
 }
 
-const MONEY = [['JPY', '日圓|日幣|日元|円'], ['USD', '美金|美元'], ['EUR', '歐元'], ['GBP', '英鎊'], ['HKD', '港幣|港元'], ['CNY', '人民幣'], ['KRW', '韓元|韓幣|韓圜'], ['THB', '泰銖|銖'], ['SGD', '新加坡幣|新幣|坡幣'], ['TWD', '新台幣|台幣']];
+const MONEY = [['JPY', '日圓|日幣|日元|円'], ['USD', '美金|美元'], ['EUR', '歐元'], ['GBP', '英鎊'], ['HKD', '港幣|港元'], ['CNY', '人民幣'], ['KRW', '韓元|韓幣|韓圜'], ['THB', '泰銖|銖'], ['SGD', '新加坡幣|新幣|坡幣'], ['VND', '越南盾|越盾|越南幣|越幣'], ['AUD', '澳洲幣|澳幣|澳元'], ['CHF', '瑞士法郎|瑞郎|法郎'], ['TWD', '新台幣|台幣']];
 const COIN = MONEY.map(([, words]) => words).join('|');
-const AMOUNT = new RegExp(`(${NUMBER})\\s*(?:(${COIN})|元|塊錢?|圓|\\$)?`, 'g');
+const AMOUNT = new RegExp(`(${NUMBER})\\s*(?:(${COIN})|元|塊錢?|圓|盾|\\$)?`, 'g');
 const PAID = /花了|花費|花掉|付了|付|刷了|刷卡|買了|繳了|總共|一共|共|結帳/;
 const ASKS = /多少|幾[塊元]|[嗎呢？?]/;
 // What it is for, by the words around it.
@@ -99,9 +99,9 @@ const NUMBERED = /[A-Za-z#\-]\s*\d+$|(?:代號|編號|號碼|房號|密碼|電�
 const PAYING = '信用卡|現金|付現|line ?pay|街口|apple ?pay|google ?pay|悠遊付|paypay|悠遊卡|一卡通|西瓜卡|suica|icoca|pasmo';
 const first = (list, text) => list.find(([, test]) => test.test(text))?.[0];
 
-function spending(text, about) {
+function spending(text, about, country) {
   if (ASKS.test(text)) return null;
-  const all = [...text.matchAll(AMOUNT)].map(([whole, number, coin]) => ({ whole, amount: numberOf(number), coin, sure: coin || /[元塊圓$]/.test(whole) })).filter(({ amount }) => amount > 0);
+  const all = [...text.matchAll(AMOUNT)].map(([whole, number, coin]) => ({ whole, amount: numberOf(number), coin, sure: coin || /[元塊圓盾$]/.test(whole) })).filter(({ amount }) => amount > 0);
   const paid = PAID.test(text);
   // 地鐵 220 says no more than that, but what would the figure at its end be otherwise?
   const bare = text.replace(new RegExp(`用?(?:${PAYING})|刷卡`, 'gi'), '').trim();
@@ -109,7 +109,9 @@ function spending(text, about) {
   const best = all.find(({ sure }) => sure) ?? (paid ? all.at(-1) : last ?? null);
   if (!best) return null;
   const rest = text.replace(best.whole, ' ').replace(about.day?.whole ?? '\0', ' ').replace(/[吃喝]了|剛剛|剛才|記(?:一筆|帳)/g, ' ').replace(new RegExp(PAID.source, 'g'), ' ').replace(new RegExp(`用?(?:${PAYING})`, 'gi'), ' ');
-  return { do: 'spend', amount: best.amount, currency: MONEY.find(([, words]) => new RegExp(words).test(best.coin ?? '\0'))?.[0], category: first(SPENT_ON, text) ?? '其他', method: first(PAID_BY, text), note: tidy(rest), ...about.when };
+  // In Vietnam 盾 are dong; in Indonesia they are rupiah, which nobody here can count in.
+  const dong = country === 'VN' && best.whole.endsWith('盾') ? 'VND' : undefined;
+  return { do: 'spend', amount: best.amount, currency: MONEY.find(([, words]) => new RegExp(words).test(best.coin ?? '\0'))?.[0] ?? dong, category: first(SPENT_ON, text) ?? '其他', method: first(PAID_BY, text), note: tidy(rest), ...about.when };
 }
 
 const MEALS = /早午餐|[早午晚]餐|宵夜|消夜|下午茶/;
@@ -178,7 +180,7 @@ export function understand(said, { trip, date, today }) {
   const has = (...tests) => tests.every((test) => test.test(text));
 
   if (has(/預算|花了?多少|多少錢|剩.*錢|錢.*剩/, /多少|剩|還有|幾/)) return { do: 'left', ...when };
-  const spent = spending(text, about);
+  const spent = spending(text, about, trip.place?.country);
   if (spent) return spent;
   if (has(/還有幾天|倒數|幾天後?出發|什麼時候出發|哪天出發/)) return { do: 'countdown' };
   if (has(/帶我去|導航|怎麼[去走過到]|怎樣去|路線/)) {

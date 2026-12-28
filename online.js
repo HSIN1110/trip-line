@@ -63,10 +63,13 @@ export function ratesDate(...currencies) {
   return Math.min(at, ...Object.entries(since).filter(([currency]) => !currencies.length || currencies.includes(currency)).map(([, day]) => day));
 }
 
+// What the app counts in. Rates kept by a version that knew fewer have to be asked for once more.
+const COUNTED = Object.keys(core.DECIMALS).join(' ');
 let ratesAsked = 0;
 // Published once a day. Resolves to whether there is something new to show.
 export async function freshRates() {
-  if (Math.abs(Date.now() - (recall(RATES).at ?? 0)) < 24 * HOUR || Date.now() - ratesAsked < HOUR / 6) return false;
+  const { at = 0, counted } = recall(RATES);
+  if ((counted === COUNTED && Math.abs(Date.now() - at) < 24 * HOUR) || Date.now() - ratesAsked < HOUR / 6) return false;
   ratesAsked = Date.now();
   try {
     const { result, rates } = await ask(`https://open.er-api.com/v6/latest/${HOME}`);
@@ -75,7 +78,7 @@ export async function freshRates() {
     const given = Object.fromEntries(Object.keys(core.DECIMALS).filter((currency) => rates[currency] > 0).map((currency) => [currency, rates[currency]]));
     const old = recall(RATES);
     const left = Object.keys(old.rates ?? {}).filter((currency) => !given[currency]);
-    keep(RATES, { at: Date.now(), rates: { ...old.rates, ...given }, ...(left.length && { since: Object.fromEntries(left.map((currency) => [currency, old.since?.[currency] ?? old.at])) }) });
+    keep(RATES, { at: Date.now(), counted: COUNTED, rates: { ...old.rates, ...given }, ...(left.length && { since: Object.fromEntries(left.map((currency) => [currency, old.since?.[currency] ?? old.at])) }) });
     return true;
   } catch { return false; }
 }

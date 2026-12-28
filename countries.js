@@ -10,7 +10,7 @@ export const COUNTRIES = {
   HK: { name: '香港', currency: 'HKD', police: '999', ambulance: '999', fire: '999' },
   MO: { name: '澳門', currency: null, police: '999', ambulance: '999', fire: '999' },
   TH: { name: '泰國', currency: 'THB', police: '191', ambulance: '1669', fire: '199', note: '觀光警察 1155' },
-  VN: { name: '越南', currency: null, police: '113', ambulance: '115', fire: '114' },
+  VN: { name: '越南', currency: 'VND', police: '113', ambulance: '115', fire: '114' },
   SG: { name: '新加坡', currency: 'SGD', police: '999', ambulance: '995', fire: '995' },
   MY: { name: '馬來西亞', currency: null, police: '999', ambulance: '999', fire: '994', note: '手機叫救護車也可以打 112' },
   ID: { name: '印尼', currency: null, police: '110', ambulance: '118', fire: '112' },
@@ -34,7 +34,7 @@ export const COUNTRIES = {
   IT: { name: '義大利', currency: 'EUR', police: '112', ambulance: '118', fire: '115' },
   ES: { name: '西班牙', currency: 'EUR', police: '112', ambulance: '112', fire: '112' },
   PT: { name: '葡萄牙', currency: 'EUR', police: '112', ambulance: '112', fire: '112' },
-  CH: { name: '瑞士', currency: null, police: '117', ambulance: '144', fire: '118', note: '也可以打 112' },
+  CH: { name: '瑞士', currency: 'CHF', police: '117', ambulance: '144', fire: '118', note: '也可以打 112' },
   AT: { name: '奧地利', currency: 'EUR', police: '133', ambulance: '144', fire: '122', note: '也可以打 112' },
   NL: { name: '荷蘭', currency: 'EUR', police: '112', ambulance: '112', fire: '112' },
   BE: { name: '比利時', currency: 'EUR', police: '112', ambulance: '112', fire: '112' },
@@ -47,7 +47,7 @@ export const COUNTRIES = {
   NO: { name: '挪威', currency: null, police: '112', ambulance: '113', fire: '110' },
   FI: { name: '芬蘭', currency: 'EUR', police: '112', ambulance: '112', fire: '112' },
   IS: { name: '冰島', currency: null, police: '112', ambulance: '112', fire: '112' },
-  AU: { name: '澳洲', currency: null, police: '000', ambulance: '000', fire: '000' },
+  AU: { name: '澳洲', currency: 'AUD', police: '000', ambulance: '000', fire: '000' },
   NZ: { name: '紐西蘭', currency: null, police: '111', ambulance: '111', fire: '111' },
 };
 

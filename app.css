@@ -329,6 +329,7 @@ summary::before { content: ""; width: 7px; height: 7px; margin: 0 10px 2px 4px; 
 .budget, .ready { width: 100%; max-width: 760px; margin: 0 auto; padding: 20px 16px 28px; }
 .budget h2, .ready h2 { margin: 34px 0 4px; font-size: 18px; font-weight: 700; }
 .remaining { font: 700 44px/1.2 var(--figure); overflow-wrap: anywhere; }
+.remaining.long { font-size: 34px; }
 .over { color: var(--danger); }
 .converted { margin-bottom: 4px; color: var(--muted); font-size: 18px; }
 .daily, .credit { color: var(--muted); }

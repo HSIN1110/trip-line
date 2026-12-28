@@ -1,6 +1,6 @@
 export const CATEGORIES = ['交通', '住宿', '餐飲', '門票', '購物', '其他'];
 export const KINDS = ['景點', '餐飲', '住宿', '交通', '購物'];
-export const DECIMALS = { TWD: 0, JPY: 0, KRW: 0, USD: 2, EUR: 2, GBP: 2, HKD: 2, CNY: 2, THB: 2, SGD: 2 };
+export const DECIMALS = { TWD: 0, JPY: 0, KRW: 0, USD: 2, EUR: 2, GBP: 2, HKD: 2, CNY: 2, THB: 2, SGD: 2, VND: 0, AUD: 2, CHF: 2 };
 export const METHODS = ['現金', '信用卡', '電子支付', '交通卡', '其他'];
 export const MOVES = ['walk', 'bike', 'car', 'transit'];
 export const BOOKINGS = ['航班', '火車', '住宿', '租車', '餐廳', '票券', '其他'];
