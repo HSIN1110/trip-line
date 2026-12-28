@@ -23,7 +23,7 @@ export function askAssistant(trip) {
   openForm({
     title: '請 AI 幫忙排', submit: '看看排出來的行程',
     body: [
-      h('p', {}, '請 Google 的 AI 或你平常在用的 AI 排，再把答案貼回來，不用付費。會帶過去的只有目的地、日期和景點名稱。'),
+      h('p', {}, '請 Google 的 AI 或你平常在用的 AI 排，再把答案貼回來，不用付費。會帶過去的只有目的地、日期、總預算、景點的名稱和時間，還有你寫的需求。'),
       h('label', {}, '一、有什麼需求（可不填）', wishes),
       h('p', { className: 'hint' }, '二、拿去問 AI'),
       h('div', { className: 'softs' }, askGoogle(question(trip)).length < LONGEST ? google : null, h('button', { type: 'button', className: 'soft', onclick: () => send({ title: `${publicTitle(trip.name)} 行程`, text: question(trip, wishes.value), copied: '問題已複製，到 AI 那邊貼上送出。', keep: true }) }, '複製問題，問別的 AI')),
