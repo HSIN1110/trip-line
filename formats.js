@@ -84,14 +84,15 @@ export async function encodeTrip(trip) {
   const plain = new TextEncoder().encode(JSON.stringify([1, trip.name, trip.startDate, days.length, trip.currency, stops, ...(about ? [about] : [])]));
   if (plain.length > MAX_SHARED || stops.length > MAX_STOPS) throw new Error('too large');
   // Not deflate-raw: this one carries a checksum, so an altered link cannot open as another trip.
-  const packed = new Uint8Array(await pass(plain, new CompressionStream('deflate')));
+  const packed = globalThis.CompressionStream ? new Uint8Array(await pass(plain, new CompressionStream('deflate'))) : (await import('./inflate.js')).store(plain);
   return btoa(Array.from(packed, (byte) => String.fromCharCode(byte)).join('')).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
 }
 
 export async function decodeTrip(text, newId) {
   try {
     const packed = Uint8Array.from(atob(text.replaceAll('-', '+').replaceAll('_', '/')), (char) => char.charCodeAt(0));
-    const [version, name, startDate, length, currency, stops, about] = JSON.parse(new TextDecoder().decode(await pass(packed, new DecompressionStream('deflate'), MAX_SHARED)));
+    const plain = globalThis.DecompressionStream ? await pass(packed, new DecompressionStream('deflate'), MAX_SHARED) : (await import('./inflate.js')).inflate(packed, MAX_SHARED);
+    const [version, name, startDate, length, currency, stops, about] = JSON.parse(new TextDecoder().decode(plain));
     // Very long texts or lists would freeze the phone of whoever opens the link.
     if (version !== 1 || !(length >= 1 && length <= core.MAX_DAYS) || stops.length > MAX_STOPS) throw new Error('unknown format');
     const trip = {

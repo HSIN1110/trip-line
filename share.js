@@ -89,7 +89,7 @@ function shareSheet(trip, { day = false, whole = trip, notes = false } = {}) {
     )]);
 }
 
-const NO_LINK = '這趟旅程太長，或手機系統太舊，做不成連結。可以改傳文字版。';
+const NO_LINK = '這趟旅程太長，做不成連結。可以改傳文字版。';
 // `got` is the trip as it comes out of the link, or null when there can be none.
 function showPreview({ trip, whole, plan, got, sendLink, sendText, back }) {
   const button = (label, run) => h('button', { type: 'button', className: 'primary', onclick: run }, label);
