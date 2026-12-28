@@ -17,7 +17,9 @@ const LOCAL = '台臺 站驛駅驿 麵面麺 鐮镰鎌 裡里裏 後后 鬥斗 �
 const formsOf = (list) => list.split(' ').flatMap(([first, ...others]) => others.map((other) => [other, first]));
 const ELSEWHERE = new Map(formsOf(FOREIGN));
 const FORM = new Map([...ELSEWHERE, ...formsOf(LOCAL)]);
-const fold = (text) => text.normalize('NFKD').toLowerCase().replace(/火車站|車站|车站/g, '站').replace(/[^\p{L}\p{N}]/gu, '').replace(/[㐀-鿿]/g, (char) => FORM.get(char) ?? char);
+// 台中高鐵站 and 高鐵台中站 are one, too.
+const lineFirst = (text) => text.replace(/^(.{2,}?)站?(高鐵|捷運)站$/, '$2$1站');
+const fold = (text) => lineFirst(text.normalize('NFKD').toLowerCase().replace(/火車站|車站|车站/g, '站').replace(/[^\p{L}\p{N}]/gu, '').replace(/[㐀-鿿]/g, (char) => FORM.get(char) ?? char));
 const HAN = /[㐀-鿿]/;
 const KANA = /[\u3040-\u30ff]/;
 const asInTaiwan = (text) => HAN.test(text) && ![...text].some((char) => ELSEWHERE.has(char));
@@ -81,8 +83,22 @@ async function fromWikidata(name, signal) {
 
 // 環球影城 is the park, not the station or the hotel beside it.
 const BESIDE = /(站|飯店|酒店|旅館|學校|大學|高中|國中|國小)$/;
-const DULL = /^(bus_stop|platform|stop_position|subway_entrance|parking.*|bicycle_.*|motorcycle_parking|atm|toilets|taxi|vending_machine|information)$/;
+const DULL = /^(bus_stop|platform|stop|stop_position|subway_entrance|parking.*|bicycle_.*|motorcycle_parking|atm|toilets|taxi|vending_machine|information)$/;
 const nameKeys = /^(name|alt_name|official_name|short_name|old_name|brand)(:|$)/;
+// The map calls a station just 台中 or 美麗島, and says beside it which railway it belongs to.
+function stationNames(name, { category, type }, { operator, network, station, subway }) {
+  if (category !== 'railway' || !/^(station|halt)$/.test(type) || /站$/.test(fold(name))) return [];
+  const line = /高鐵|高速鐵路/.test(`${network} ${operator}`) ? '高鐵' : station === 'subway' || subway === 'yes' ? '捷運' : '';
+  return [`${name}站`, ...(line ? [`${line}${name}站`] : [])];
+}
+// The words the map uses: 高鐵台中站 for 台中高鐵站, 池袋駅 for 池袋車站, 首爾站 for 首爾車站. Empty when they are the same.
+function stationOnMap(name, country) {
+  if (lineFirst(name) !== name) return lineFirst(name);
+  const [, town, ending] = name.match(/^(.{2,}?)(火車站|車站|站)$/) ?? [];
+  if (!town || !country) return '';
+  const other = country === 'JP' ? '駅' : country === 'TW' && ending !== '車站' ? '車站' : country === 'TW' ? '火車站' : '站';
+  return other === ending ? '' : town + other;
+}
 
 function readPlace(raw) {
   const { address = {}, category, type } = raw;
@@ -113,9 +129,9 @@ function readPlace(raw) {
   const finer = [address.city_district, address.borough, address.suburb, address.quarter, neighbourhood, address.road].filter(Boolean).map(written);
   const url = [extra.website, extra['contact:website']].flatMap((links) => String(links ?? '').split(';')).find((link) => /^https?:\/\/\S{3,490}$/i.test(link));
   return [{
-    ...spot, name: branch ? `${name} ${branch}` : name, names: [...shown, ...others, name, ...(branch ? [`${name} ${branch}`] : [])], where, detail: where || raw.display_name,
+    ...spot, name: branch ? `${name} ${branch}` : name, names: [...shown, ...others, name, ...(branch ? [`${name} ${branch}`] : []), ...stationNames(name, raw, extra)], where, detail: where || raw.display_name,
     finer: [...new Set(finer)].filter((part) => !all.includes(part) && !line.startsWith(part)),
-    country, url, hours: hoursInWords(extra.opening_hours), fame: Math.max(0, Number(raw.importance) || 0), dull: category === 'highway' || DULL.test(type),
+    country, url, hours: hoursInWords(extra.opening_hours), fame: Math.max(0, Number(raw.importance) || 0), dull: category === 'highway' || DULL.test(type), wayIn: category === 'railway' || (category === 'highway' && type !== 'bus_stop'),
     kind: category, box: raw.boundingbox?.map(Number),
   }];
 }
@@ -140,11 +156,18 @@ export function hoursInWords(text) {
 }
 
 const inside = ([south, west, north, east], { lat, lng }) => lat >= south && lat <= north && lng >= west && lng <= east;
-// From 1 on the spot down to 0 far away. All of a large destination, such as an island, is close.
-const closeness = (near, spot) => Math.max(near.box && inside(near.box, spot) ? .6 : 0, 1 / (1 + distanceKm(near, spot) / 15));
+// From 1 on the spot down to 0 far away. All of a large destination, such as an island, is close, and what is nearer a little more so.
+function closeness(near, spot) {
+  const close = 1 / (1 + distanceKm(near, spot) / 15);
+  return Math.max(near.box && inside(near.box, spot) ? .6 + close / 20 : 0, close);
+}
 // Best first: the name counts most, then being close by, then being known all over the world.
 function order(candidates, words, near, country) {
-  const rank = (c) => 2 * c.fit + .6 * c.fame + (near ? closeness(near, c) : 0) + (country && c.country === country ? .3 : 0) - (c.dull ? .5 : 0) - (BESIDE.test(c.name) && !BESIDE.test(words.at(-1)) ? .3 : 0);
+  const station = /站$/.test(words.at(-1));
+  const beside = (name) => BESIDE.test(name) && (station ? !/站$/.test(name) : !BESIDE.test(words.at(-1)));
+  // The way into a station is as good as the station, almost.
+  const dullness = (c) => (!c.dull ? 0 : station && c.wayIn ? .15 : .5);
+  const rank = (c) => 2 * c.fit + .6 * c.fame + (near ? closeness(near, c) : 0) + (country && c.country === country ? .3 : 0) - dullness(c) - (beside(c.name) ? .3 : 0);
   const list = candidates.map((c) => ({ ...c, fit: fit(words, c) })).filter((c) => c.fit >= .55)
     .map((c) => ({ ...c, rank: rank(c) })).sort((a, b) => b.rank - a.rank);
   return list.filter((c) => c.rank > list[0].rank - 1); // Beside Kyoto's 清水寺 the far smaller ones are only in the way.
@@ -204,7 +227,7 @@ async function search(query, { area: areaText, near: around, country }) {
     words = other;
   }
   // 鼎泰豐 信義店: the map knows the branch by its street or district.
-  words = words.map((word, i) => (i ? word.replace(/^(.{2,}?)(分店|門市|店)$/, '$1') : word));
+  words = words.map((word, i) => (i ? word.replace(/^(.{2,}?)(分店|門市|店)$/, '$1') : word.replace(/^(7-?11|小七)$/, '7-Eleven')));
   const text = words.join(' ');
   const near = area ? area.spot && { ...area.spot, box: boxAround(area.spot) } : around;
   const wanted = area ? area.country : country;
@@ -225,9 +248,16 @@ async function search(query, { area: areaText, near: around, country }) {
   let found = sort(first.value ?? []);
   let failed = [known, first].find((r) => r.status === 'rejected');
   const close = near ? found.filter((c) => c.fit > .75 && inside(here, c)) : [];
+  const station = words.length === 1 && !found.some((c) => c.fit === 1) ? stationOnMap(name, there) : '';
+  // The very place, although it is far away, or one of its kind here while there are others elsewhere.
+  const settled = close.length ? close[0].sight : found[0]?.sight && found[0].fit === 1;
+  const elsewhere = close.length < 3 && (!close.length || found.some((c) => c.fit > .75 && !close.includes(c)));
   let again = null;
-  // Shops with branches everywhere: with coordinates in the question the nearest within some 10 km come first.
-  if (near && (close.length ? !close[0].sight && close.length > 2 : !(found[0]?.sight && found[0].fit === 1))) again = { q: `${name} ${near.lat.toFixed(3)},${near.lng.toFixed(3)}` };
+  if (station) again = { ...question, q: station };
+  // Shops with branches everywhere: with coordinates in the question the nearest within some 10 km come first,
+  else if (near && !settled && (close.length > 2 || (area && !close.length))) again = { q: `${name} ${near.lat.toFixed(3)},${near.lng.toFixed(3)}` };
+  // and when hardly any were among the first ten in the world, only those around here are asked for.
+  else if (near && !settled && !area && elsewhere) again = { ...question, q: name, bounded: '1', limit: '40' };
   // Or it is somewhere else, or a branch the map does not know by its street.
   else if (!near && !found.length) again = area ? { ...question, q: name } : { q: name };
   if (first.value && again && JSON.stringify(again) !== JSON.stringify(question)) {
@@ -287,10 +317,14 @@ export async function findDestination(query) {
   return once(`to ${typed}`, async () => {
     const signal = within(10000);
     const words = wordsOf(typed);
-    const [names, map] = await Promise.allSettled([fromWikidata(words[0], signal), fromNominatim({ q: typed, layer: 'address,natural' }, signal)]);
-    const towns = (map.value ?? []).filter((p) => !p.dull && ['boundary', 'place', 'natural', 'water'].includes(p.kind)).map((p) => ({ ...p, box: outline(p) }));
+    const question = { q: typed, layer: 'address,natural' };
+    const [names, map] = await Promise.allSettled([fromWikidata(words[0], signal), fromNominatim(question, signal)]);
+    // Ten villages in China called 三义 leave no room for 三義 in 苗栗. Wikidata knows better, but is busy at times.
+    const here = names.status === 'rejected' && map.value && HAN.test(typed) && !map.value.some((p) => p.country === 'TW');
+    const home = here ? await fromNominatim({ ...question, countrycodes: 'tw' }, signal).catch(() => []) : [];
+    const towns = [...home, ...(map.value ?? [])].filter((p) => !p.dull && ['boundary', 'place', 'natural', 'water'].includes(p.kind)).map((p) => ({ ...p, names: [...p.names, short(p.name)], box: outline(p) }));
     const sights = (names.value ?? []).filter((s) => fold(short(s.name)) === fold(short(words[0]))).map((s) => ({ ...s, box: outline(s) }));
-    const found = withoutDoubles(order([...towns, ...sights], words.map(fold), null, ''));
+    const found = withoutDoubles(order([...towns, ...sights], words.map(fold), null, names.status === 'rejected' ? 'TW' : ''));
     // The country tells the currency and the emergency numbers, so it is worth one more question.
     if (found[0] && !found[0].country) {
       const { lat, lng } = found[0];
