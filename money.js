@@ -163,11 +163,12 @@ const keepMethod = (method) => { try { localStorage.setItem(METHOD, method); } c
 export function editExpense(trip, expense) {
   const isNew = !expense.id;
   const home = trip.currency;
-  const shown = expense.foreign ?? { amount: expense.amount, currency: home };
+  // `typed` is what somebody said: in whole money, not yet saved.
+  const shown = expense.foreign ?? { amount: expense.amount, currency: expense.typed?.currency ?? home };
   const people = trip.people ?? [];
   const everyone = people.map((p) => p.id);
 
-  const amount = field('金額', 'amount', isNew ? '' : core.amountInput(shown.amount, shown.currency), { inputMode: 'decimal', autocomplete: 'off', ...(isNew && { autofocus: true }) });
+  const amount = field('金額', 'amount', isNew ? expense.typed?.amount ?? '' : core.amountInput(shown.amount, shown.currency), { inputMode: 'decimal', autocomplete: 'off', ...(isNew && { autofocus: true }) });
   const currency = select('幣別', 'currency', shown.currency, Object.keys(core.DECIMALS).map((code) => [code, code]));
   const rate = field('', 'rate', expense.foreign?.rate ?? '', { inputMode: 'decimal', autocomplete: 'off' });
   const hint = h('p', { className: 'hint' });

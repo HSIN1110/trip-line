@@ -46,6 +46,8 @@ const ICONS = {
   dots: '<path d="M5.5 12h.01M12 12h.01M18.5 12h.01" stroke-width="3.4"/>',
   alert: '<path d="M12 4l9 16H3zM12 10v4.6M12 17.4h.01"/>',
   clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5.2l3.4 2"/>',
+  mic: '<path d="M9 5.2a3 3 0 0 1 6 0v6.6a3 3 0 0 1-6 0zM5.2 11v.8a6.8 6.8 0 0 0 13.6 0V11M12 18.6V22M8.8 22h6.4"/>',
+  find: '<circle cx="10.4" cy="10.4" r="6.4"/><path d="M15.2 15.2l5.6 5.6"/>',
   camera: '<path d="M3.5 8h4L9 5.5h6L16.5 8h4v11h-17z"/><circle cx="12" cy="13.2" r="3.3"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   share: '<path d="M12 15.5V4M7.8 8L12 3.8 16.2 8M5 12.5v8h14v-8"/>',

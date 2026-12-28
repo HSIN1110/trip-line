@@ -68,6 +68,8 @@ function refit() {
 }
 
 export function drawMap(view, handlers) {
+  // Without the program for maps, everything else still works.
+  if (!globalThis.L) { mapNote.textContent = '地圖沒有載入。關掉行程線再打開一次。'; return; }
   const { trip, date, ideas } = view;
   latest = view;
   act = handlers;
@@ -155,6 +157,7 @@ export function spotMap({ onMove, onChoose }) {
     hide() { node.hidden = true; },
     // `spot` is the chosen place, `found` a list to choose from, `around` where to look when there is neither.
     draw({ spot = null, found = [], around = null }) {
+      if (!globalThis.L) return;
       node.hidden = false;
       if (!node.clientWidth) return;
       open();

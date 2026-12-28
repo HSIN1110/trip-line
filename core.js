@@ -53,7 +53,8 @@ export function tripProblem(trip) {
   const stops = trip.stops.filter(outside).length;
   const expenses = trip.expenses.filter(outside).length;
   const left = [stops && `${stops} 個景點`, expenses && `${expenses} 筆花費`].filter(Boolean).join('、');
-  if (left) return `新日期排不進 ${left}。要縮短旅程，請先把它們移到別天或刪除；要整趟改期，請先讓天數不變。`;
+  // Only a stop can wait without a date.
+  if (left) return `新日期排不進 ${left}。要縮短旅程，請先把它們移到別天${expenses ? '' : '、先收藏'}或刪除；要整趟改期，請先讓天數不變。`;
   return null;
 }
 
@@ -317,6 +318,8 @@ function extras(raw, readers) {
 const must = (value, ok, message) => (ok ? value : fail(message));
 const each = (read, message) => (list) => must(list, Array.isArray(list), message).map(read);
 
+const optional = (test, message) => (value) => must(value, test(value), message);
+
 const parsePhotos = (ids) => must(ids, isSet(ids, isId), '照片資料不對。');
 
 // What a place is like, whether or not it has a day yet.
@@ -334,6 +337,11 @@ function parsePlace(raw) {
       url: (url) => must(url, isLink(url), '景點網址不對。'),
       country: (code) => must(code, isCountry(code), '景點的國家不對。'),
       photos: parsePhotos,
+      // What Google Maps said about it, and on which day somebody looked.
+      rating: (rating) => {
+        must(rating, rating && Number.isFinite(rating.stars) && rating.stars >= 1 && rating.stars <= 5, '星數不對。');
+        return { stars: rating.stars, ...extras(rating, { count: optional((count) => Number.isInteger(count) && count >= 0, '評論數不對。'), on: optional(isDate, '查星數的日期不對。') }) };
+      },
     }),
   };
 }
@@ -351,8 +359,6 @@ function parseStop(raw) {
     }),
   };
 }
-
-const optional = (test, message) => (value) => must(value, test(value), message);
 
 function parseBooking(raw) {
   if (!raw || !isId(raw.id) || !BOOKINGS.includes(raw.kind) || !isText(raw.title) || !raw.title.trim()) fail('訂位資料不完整。');

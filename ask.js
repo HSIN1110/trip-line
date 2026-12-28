@@ -17,8 +17,8 @@ export function within(ms) {
 }
 
 // `gap` is the time between the start of two questions to the same service, in milliseconds. The answer to a question that
-// makes no sense to the service (400) is passed on as well: it says why. Fails with a message to show.
-export async function ask(url, { gap = 1100, signal = within(10000), headers = {} } = {}) {
+// makes no sense to the service (400) is passed on as well: it says why. `as` is how to read it. Fails with a message to show.
+export async function ask(url, { gap = 1100, signal = within(10000), headers = {}, as = 'json' } = {}) {
   const { host } = new URL(url);
   if (!lines.has(host)) lines.set(host, { last: null, next: 0, rest: 0 });
   const line = lines.get(host);
@@ -31,7 +31,7 @@ export async function ask(url, { gap = 1100, signal = within(10000), headers = {
     signal.throwIfAborted(); // Whoever waited too long has given up; the service need not hear of it.
     line.next = Date.now() + gap;
     const response = await fetch(url, { signal, headers });
-    if (response.ok || response.status === 400) return response.json();
+    if (response.ok || response.status === 400) return response[as]();
     // They may say how long to stay away.
     if (response.status !== 404) line.rest = Date.now() + Math.min(3600, Math.max(60, Number(response.headers.get('retry-after')) || 0)) * 1000;
     throw new Error(BUSY);

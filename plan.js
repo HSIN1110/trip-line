@@ -2,6 +2,7 @@
 import * as core from './core.js';
 import { clockText, shorterOrder, spanText, stopAlerts } from './day.js';
 import { drawMap, lookAt, mapNode, mapNote, showMe } from './map.js';
+import { findFood, findSights } from './finder.js';
 import { diaryCard } from './memories.js';
 import { nowView, refreshSign, weatherLine } from './now.js';
 import { photoStrip } from './pictures.js';
@@ -97,9 +98,15 @@ function dayList(trip, date, stops, moving) {
     h('ol', { className: 'stops' }, ...stops.map((stop, i) => stopRow({ trip, stops, i, entry: plan[i], next: plan[i + 1], alerts: alerts[i], moving, arrange }))),
     h('div', { className: 'add' },
       stops.length ? null : h('p', { className: 'empty' }, '這天還沒有景點。直接輸入名稱，或在地圖上點位置。'),
-      h('button', { id: 'add-stop', className: 'primary', onclick: () => editStop(trip, { date }) }, icon('plus'), '新增景點')),
+      h('button', { id: 'add-stop', className: 'primary', onclick: () => editStop(trip, { date }) }, icon('plus'), '新增景點'),
+      moving || date < today() ? null : seek(trip, date)),
     moving ? null : diaryCard(trip, date));
 }
+
+// Not knowing what to add: ideas for the day.
+const seek = (trip, date) => h('div', { className: 'seek' },
+  h('button', { id: 'find-sights', className: 'quiet', 'aria-haspopup': 'dialog', onclick: () => findSights(trip, date) }, icon('find'), h('span', {}, '找景點')),
+  h('button', { id: 'find-food', className: 'quiet', 'aria-haspopup': 'dialog', onclick: () => findFood(trip, date) }, icon('餐飲'), h('span', {}, '附近好吃的')));
 
 const distanceText = (km) => (km < 1 ? `${Math.max(50, Math.round(km * 20) * 50)} 公尺` : `${km < 10 ? km.toFixed(1) : Math.round(km)} 公里`);
 
@@ -130,6 +137,7 @@ function stopRow({ trip, stops, i, entry, next, alerts, moving, arrange }) {
   const stop = stops[i];
   const { arrive, leave, guessed } = entry;
   const meta = [
+    !moving && stop.rating ? `${stop.rating.stars.toFixed(1)} 星` : '',
     moving ? stop.time : guessed && arrive !== null ? `預計 ${clockText(arrive)} 到` : '',
     !moving && stop.stay ? `待 ${spanText(stop.stay)}` : '', !moving && leave !== null ? `${clockText(leave)} 離開` : '',
     !moving && stop.lat === null ? '尚未標在地圖上' : '',
@@ -175,7 +183,7 @@ function ideaList(trip, ideas) {
       h('button', { id: `stop-${idea.id}`, className: 'body', onclick: () => showStop(trip, idea) }, h('strong', {}, idea.name), idea.note ? h('span', {}, idea.note) : null),
       idea.kind ? icon(idea.kind) : null,
       h('button', { id: `plan-${idea.id}`, className: 'soft', 'aria-label': `把 ${idea.name} 排進行程`, onclick: () => plan(idea) }, '排進去')))),
-    h('div', { className: 'add' }, h('button', { id: 'add-stop', className: 'primary', onclick: () => editStop(trip, { date: '' }) }, icon('plus'), '收藏景點')));
+    h('div', { className: 'add' }, h('button', { id: 'add-stop', className: 'primary', onclick: () => editStop(trip, { date: '' }) }, icon('plus'), '收藏景點'), seek(trip, '')));
 }
 
 // Under the big map: the stops as cards. The one in the middle is the one the map shows.

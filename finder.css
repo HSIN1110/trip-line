@@ -1,0 +1,118 @@
+/* Suggestions, star ratings and saying it aloud. Drawn by Codex: a suggestion is a station on a dashed branch of the day's
+   line, and what is said stands on the board of the station. */
+.finds, .talk, .ask { --edge: 16px; }
+
+/* At the foot of a day: not knowing what to add */
+.seek { display: flex; margin-top: 6px; }
+.seek .quiet { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 6px; font-size: 15px; font-weight: 600; text-decoration: none; }
+.seek .quiet span { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 5px; }
+.seek .quiet + .quiet { border-left: 1px solid var(--rule); border-radius: 0; }
+.seek .icon { width: 20px; height: 20px; color: var(--muted); }
+
+/* Choosing what is shown */
+.finds .looks { margin: 8px calc(-1 * var(--edge)) 0; overflow-x: auto; scrollbar-width: none; background: none; }
+.finds .looks::-webkit-scrollbar { display: none; }
+.finds .looks button { flex: 1 0 auto; min-width: 84px; max-width: 60%; padding: 0 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.finds .hint { font-size: 14px; }
+.finds .hint .quiet { min-height: 44px; padding: 0 6px; font-size: 14px; }
+.finds .chips { margin-top: 12px; gap: 6px; }
+.finds .chips legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.finds .chips label { flex: 1 0 auto; font-size: 14px; }
+.finds .chips span { padding: 0 8px; }
+.finds .ask { display: flex; align-items: center; gap: 10px; margin: 12px calc(-1 * var(--edge)) 0; padding: 8px var(--edge); background: var(--wash); font-size: 14px; }
+.finds .ask p { flex: 1; }
+.finds .ask .soft { flex: none; padding: 0 12px; background: var(--paper); }
+.finds .empty { padding: 28px 0; text-align: center; text-wrap: balance; }
+.finds .empty .soft { margin-top: 14px; }
+.finds > .shot { width: 100%; height: auto; aspect-ratio: 1.85; grid-template: minmax(0, 1fr) / minmax(0, 1fr); margin: 14px 0; }
+.finds > .shot img { min-height: 0; object-position: 50% 45%; }
+.finds > .shot ~ p { margin-top: 6px; }
+.finds .near { justify-content: flex-start; gap: 0 22px; margin-top: 10px; }
+.finds > .quiet, .ask > .quiet { margin-left: -12px; }
+
+/* The branch: each station draws the piece of line beside it. */
+.branch { margin-top: 8px; }
+.find { --gauge: 74px; position: relative; display: grid; grid-template-columns: var(--gauge) 44px minmax(0, 1fr); align-items: start; padding: 8px 0; }
+.find::before { content: ""; position: absolute; inset: 0 auto 0 calc(var(--gauge) + 21px); border-left: 2px dashed var(--hue); }
+.find:first-child::before { top: 30px; }
+.find:last-child::before { bottom: calc(100% - 30px); }
+.find:has([aria-pressed="true"])::before { margin-left: -1px; border-left: 4px solid var(--hue); }
+.find > button:not(.body), .find > i { position: relative; display: grid; place-items: center; width: 44px; height: 44px; }
+.find .pin { border: 2px solid var(--hue); background: var(--paper); color: var(--hue); }
+.find .pin .icon { width: 18px; height: 18px; }
+.find [aria-pressed="true"] .pin { background: var(--hue); color: var(--paper); }
+.find .body { width: 100%; min-height: 44px; padding: 6px 0 4px 6px; }
+.find .body::after { content: none; }
+.find .body strong { line-height: 1.6; }
+.find .body span:not(.sr, .shot) { line-height: 1.5; }
+.find .body small { display: block; margin-top: 1px; color: var(--muted); font: 14px/1.5 var(--figure); }
+.find .body .shot { display: grid; float: right; width: clamp(52px, 17vw, 72px); height: auto; aspect-ratio: 1; grid-template: minmax(0, 1fr) / minmax(0, 1fr); margin: 2px 0 6px 10px; }
+.find .body span:not(.shot), .find .reason { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.find .body .danger, .far em { color: var(--signal); font-style: normal; font-weight: 700; }
+.far { padding: 10px 2px 0 0; text-align: right; font: 600 15px/22px var(--figure); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.far small { display: block; color: var(--muted); font-size: 13px; font-weight: 400; line-height: 1.4; }
+.far em { font-size: 13px; }
+.further.soft { width: 100%; margin-top: 10px; }
+/* Still asking: the stations stand, their names are to come. */
+.waiting { min-height: 80px; }
+.waiting > i { grid-column: 2; }
+.waiting .pin { width: 18px; height: 18px; min-height: 0; }
+.waiting > span { width: 54%; height: 12px; margin: 15px 6px; border-radius: 2px; background: var(--rule); }
+.waiting > span::after { content: ""; display: block; width: 148%; height: 8px; transform: translateY(24px); background: var(--wash); }
+.waiting:nth-of-type(even) > span { width: 40%; }
+
+/* Star ratings: the largest thing in the row */
+.stars .far { padding-top: 5px; }
+.stars .far b { display: flex; align-items: center; justify-content: flex-end; gap: 4px; font: 700 28px/32px var(--figure); }
+.stars .icon, .rated .icon { width: 15px; height: 15px; fill: currentColor; color: var(--signal); }
+.stars .find .pin .icon { width: 18px; height: 18px; fill: none; color: inherit; }
+.rated { display: flex; align-items: center; gap: 6px; margin-top: 10px; }
+.rated b { font: 700 34px/1.2 var(--figure); }
+.rated .icon { width: 18px; height: 18px; margin-right: 6px; }
+
+/* Asking for them: two steps, one after the other */
+.ask > .chips { margin-top: 12px; }
+.ask > .chips legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.ask > .chips label { flex: 1 1 auto; font-size: 14px; }
+.ask > ol { margin-top: 14px; }
+.ask li { position: relative; padding-left: 40px; }
+.ask li + li { margin-top: 18px; }
+.ask li:first-child::before { content: ""; position: absolute; top: 14px; bottom: -32px; left: 13px; border-left: 2px solid var(--rule); }
+.ask h3 { margin-bottom: 10px; font-weight: 700; line-height: 28px; }
+.ask h3 b { position: absolute; left: 0; width: 28px; border-radius: 50%; background: var(--action); color: var(--on-action); text-align: center; font-family: var(--figure); }
+.ask li > :is(.primary, .outline, .quiet) { width: 100%; }
+.ask li .quiet { font-size: 14px; }
+
+/* The board of the station, and the lamp that is lit while it listens */
+.board { display: flex; align-items: center; gap: 12px; min-height: 100px; margin: 14px calc(-1 * var(--edge)) 0; padding: 18px var(--edge); border-bottom: 4px solid var(--cream); background: var(--coach); color: var(--cream); font-size: clamp(20px, 5.6vw, 23px); font-weight: 700; line-height: 1.45; overflow-wrap: anywhere; }
+.board::before { content: ""; flex: none; width: 12px; height: 12px; border: 2px solid var(--on-coach); border-radius: 50%; background: #08292a; }
+.board[data-live]::before { border-color: var(--cream); background: var(--cream); animation: lamp 1.2s ease-in-out infinite alternate; }
+@keyframes lamp { to { opacity: .35; } }
+.talk > .signal { display: grid; place-items: center; flex: none; width: 80px; height: 80px; margin: 20px auto 18px; padding: 0; border-radius: 50%; font-size: 22px; }
+.talk > .signal .icon { width: 36px; height: 36px; }
+.talk > .hint { margin-top: 16px; font-size: 14px; }
+.talk .with-button { align-items: stretch; margin-top: 14px; }
+.talk .with-button input { flex: 1; margin: 0; }
+.talk .with-button .primary { flex: none; }
+.reply { margin-top: 16px; }
+.reply > ol:not(.reading) li { border-top: 1px solid var(--rule); }
+.reply > ol:not(.reading) button { width: 100%; min-height: 48px; border-radius: 0; text-align: left; }
+.reply .hint { margin-top: 0; font-size: 15px; }
+.reply > .outline { width: 100%; margin: 12px 0 16px; }
+.reply .actions { margin-top: 14px; }
+.reply .actions > * { padding-right: 14px; padding-left: 14px; }
+.heard { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 12px; padding: 6px 0 14px; border-bottom: 1px solid var(--rule); }
+.heard time { font: 700 24px/1.3 var(--figure); }
+.heard strong { font-size: 20px; overflow-wrap: anywhere; }
+.heard small { flex-basis: 100%; color: var(--muted); font-size: 14px; }
+.heard .icon { align-self: center; }
+
+.now .quick { grid-template-columns: repeat(4, 1fr); }
+@media (max-width: 355px) {
+  .find { --gauge: 62px; }
+  .find .body .shot { width: 48px; margin-left: 6px; }
+  .stars .far b { font-size: 24px; }
+  .quick > * { font-size: 13px; }
+}
+@media (min-width: 860px) and (min-height: 480px) { .finds, .talk, .ask { --edge: 28px; } }
+@media (prefers-reduced-motion: reduce) { .board[data-live]::before { animation: none; } }

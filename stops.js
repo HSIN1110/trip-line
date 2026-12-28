@@ -1,6 +1,7 @@
 // One stop: its sheet, its form, the way there, and moving or copying it.
 import * as core from './core.js';
 import { spanText, toClock, toMinutes } from './day.js';
+import { findFood } from './finder.js';
 import { readPlace } from './formats.js';
 import { locate, spotMap } from './map.js';
 import { editExpense } from './money.js';
@@ -31,12 +32,16 @@ function googleCalendar(stop) {
   return `https://calendar.google.com/calendar/render?${new URLSearchParams({ action: 'TEMPLATE', text: stop.name, dates: `${start}/${end}`, details: stop.note, location: stop.lat === null ? stop.name : `${stop.lat},${stop.lng}` })}`;
 }
 
+// 4.3 星，1,200 則評論（2026/12/28 查的）
+const ratingText = ({ stars, count, on }) => `Google ${stars.toFixed(1)} 星${count === undefined ? '' : `，${count.toLocaleString('en-US')} 則評論`}${on ? `（${on.replaceAll('-', '/')} 查的）` : ''}`;
+
 export function showStop(trip, stop) {
   const kind = stop.kind ?? '景點';
   const when = stop.date ? `第 ${core.tripDays(trip).indexOf(stop.date) + 1} 天，${dayLabel(stop.date)}${stop.time ? ` ${stop.time}` : ''}` : '收藏的景點，還沒排日期';
   openSheet(stop.name, [
     h('p', { className: 'when' }, [when, stop.stay ? `待 ${spanText(stop.stay)}` : ''].filter(Boolean).join('，')),
     hoursText(stop) ? h('p', { className: 'when' }, `營業時間 ${hoursText(stop)}`) : null,
+    stop.rating ? h('p', { className: 'when' }, ratingText(stop.rating)) : null,
     stop.note ? h('p', { className: 'note' }, ...linked(stop.note)) : null,
     stop.url ? h('p', { className: 'note' }, outside(stop.url, {}, stop.url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''))) : null,
     stop.photos ? photoStrip(stop.photos) : null,
@@ -47,6 +52,7 @@ export function showStop(trip, stop) {
     menu(
       ['編輯景點', '名稱、位置、日期、時間、備註，或刪除', () => editStop(trip, stop)],
       stop.date ? ['移動或複製', '換到別天、複製一份，或先收藏起來', () => moveStop(trip, stop)] : null,
+      stop.date && stop.lat !== null ? ['附近好吃的', '走路幾分鐘、到的時候有沒有開，也能查星數', () => findFood(trip, stop.date, { near: stop.id })] : null,
       ['記一筆花費', `${SPENT_ON[kind] ?? kind}，${stop.name}`, () => editExpense(trip, { date: stop.date || trip.startDate, category: SPENT_ON[kind] ?? kind, note: stop.name })]),
     stop.time ? h('p', { className: 'near' }, outside(googleCalendar(stop), {}, '加到 Google 日曆')) : null,
     stop.lat === null ? null : h('p', { className: 'near' }, '找附近：', ...['餐廳', '便利商店', '廁所', '停車場', '住宿'].map((what) => outside(searchNear(what, stop), {}, what))),
@@ -224,7 +230,7 @@ export function editStop(trip, stop, { seek = false } = {}) {
   clear.hidden = !spot;
 
   const stays = [...new Set([...STAYS, ...(stop.stay ? [stop.stay] : [])])].sort((a, b) => a - b);
-  const more = [stop.open, stop.close, stop.shut, stop.url].some(Boolean);
+  const more = [stop.open, stop.close, stop.shut, stop.url, stop.rating].some(Boolean);
   const photos = photoField(stop.photos ?? [], '加照片');
   const time = field('時間（可不填）', 'time', stop.time ?? '', { type: 'time' });
   openForm({
@@ -242,10 +248,10 @@ export function editStop(trip, stop, { seek = false } = {}) {
         select('待多久', 'stay', String(stop.stay ?? ''), [['', '不設定'], ...stays.map((minutes) => [String(minutes), spanText(minutes)])])),
       h('label', {}, '備註', h('textarea', { name: 'note', value: stop.note ?? '', rows: 2, maxLength: 1000, placeholder: '例如：幾號出口、必點的菜' })),
       h('p', { className: 'hint' }, '訂位代號和密碼請寫在「準備」，那裡的內容不會分享出去。'),
-      h('details', { className: 'extra', open: more }, h('summary', {}, '營業時間和網址'),
+      h('details', { className: 'extra', open: more }, h('summary', {}, '營業時間、星數和網址'),
         h('div', { className: 'pair even' }, field('開門', 'open', stop.open ?? '', { type: 'time' }), field('關門', 'close', stop.close ?? '', { type: 'time' })),
         chips('公休日', 'shut', WEEK, (stop.shut ?? []).map(String), 'checkbox'),
-        url),
+        h('div', { className: 'pair even' }, field('Google 星數', 'stars', stop.rating?.stars ?? '', { inputMode: 'decimal', maxLength: 4, placeholder: '例如：4.3', autocomplete: 'off' }), url)),
       photos.node,
     ],
     save(data, form) {
@@ -259,11 +265,15 @@ export function editStop(trip, stop, { seek = false } = {}) {
       const address = !link || /^https?:\/\//i.test(link) ? link : `https://${link}`;
       if (address && !/^https?:\/\/[^\s.]+\.\S+$/i.test(address)) return '網址看起來不完整，請檢查一下。';
       const shut = form.getAll('shut').map(Number);
+      const stars = data.stars.trim() ? Number(data.stars.normalize('NFKC').trim()) : null;
+      if (stars !== null && !(stars >= 1 && stars <= 5)) return '星數請填 1 到 5，例如 4.3。';
+      // How many had said so, and when, belongs to the figure that was looked up.
+      const rating = stars === null ? null : stars === stop.rating?.stars && title === stop.name ? stop.rating : { stars };
       const place = {
         id: stop.id ?? newId(), name: title, lat: spot?.lat ?? null, lng: spot?.lng ?? null, note: data.note.trim(),
         ...(data.kind !== '景點' && { kind: data.kind }), ...(data.stay && { stay: Number(data.stay) }),
         ...(data.open && { open: data.open.slice(0, 5) }), ...(data.close && { close: data.close.slice(0, 5) }), ...(shut.length && { shut }),
-        ...(address && { url: address }), ...(spot && country && { country }),
+        ...(address && { url: address }), ...(spot && country && { country }), ...(rating && { rating }),
       };
       return saveAndShow(put(trip, stop, place, data.date, data.time.slice(0, 5), photos.ids()), stop, title, data.date);
     },

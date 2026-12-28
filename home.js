@@ -33,9 +33,12 @@ export function homeView() {
         h('p', {}, '沒有帳號，也不收集資料。只有下面這些功能會連網，而且只送出查詢需要的內容：'),
         h('ul', {},
           h('li', {}, '地圖和找位置：', outside('https://www.openstreetmap.org/copyright', {}, 'OpenStreetMap'), '、', outside('https://www.wikidata.org/wiki/Wikidata:Main_Page', {}, 'Wikidata')),
+          h('li', {}, '推薦景點：Wikidata、', outside('https://zh.wikipedia.org/', {}, '維基百科'), '，照片在', outside('https://commons.wikimedia.org/', {}, '維基共享資源')),
+          h('li', {}, '附近好吃的：OpenStreetMap 的 ', outside('https://overpass-api.de/', {}, 'Overpass')),
+          h('li', {}, '用講的：手機或瀏覽器自己的語音服務把話轉成文字'),
           h('li', {}, '天氣：', outside('https://open-meteo.com/', {}, 'Open-Meteo')),
           h('li', {}, '匯率：', outside('https://www.exchangerate-api.com', {}, 'ExchangeRate-API')),
-          h('li', {}, '導航和找附近：點了才會打開 Google 地圖')))),
+          h('li', {}, '導航、找附近和查星數：點了才會打開 Google')))),
   ];
 }
 

@@ -7,6 +7,7 @@ import { editStop, planView, refreshSign, settlePlan } from './plan.js';
 import { onPhotos } from './photos.js';
 import { readyView } from './ready.js';
 import { editTrip, openShared, tripMenu } from './share.js';
+import { openTalk } from './talk.js';
 import { applyTheme } from './themes.js';
 import { go, goHome, onChange, redraw, route, state } from './state.js';
 import { $dialog, dateRange, h, icon, menu, openSheet, openingDay, refocus, shownAt, toast, toastShown, today } from './ui.js';
@@ -49,7 +50,8 @@ function tripView({ trip, date, ideas, tab }) {
       h('button', { id: 'back', className: 'quiet', onclick: goHome }, '旅程'),
       h('div', { className: 'title' }, h('h1', { tabIndex: -1 }, trip.name), h('p', {}, dateRange(trip))),
       h('button', { id: 'more', className: 'quiet', 'aria-haspopup': 'dialog', onclick: () => tripMenu(trip) }, '更多'),
-      h('nav', { className: 'tabs', 'aria-label': '旅程內容' }, tabButton('plan', '行程'), tabButton('budget', '預算'), tabButton('ready', '準備'))),
+      h('nav', { className: 'tabs', 'aria-label': '旅程內容' }, tabButton('plan', '行程'), tabButton('budget', '預算'), tabButton('ready', '準備'),
+        h('button', { id: 'tab-talk', 'aria-haspopup': 'dialog', onclick: () => openTalk(trip, ideas ? '' : date) }, icon('mic'), h('span', {}, '用講的')))),
     views[tab](trip, date, ideas),
   ];
 }
@@ -84,6 +86,14 @@ function takeShared() {
   history.replaceState(null, '', location.pathname);
   withChosenTrip((trip, date) => { go(trip, date, 'plan'); editStop(trip, { date, name, note, ...spot }, { seek: Boolean(name) && spot.lat === undefined }); });
 }
+
+// A file can go missing on the way: with a weak signal on the first visit, or when the browser stops the offline worker
+// halfway. Loading everything once more mends that, but only once.
+const AGAIN = 'trip-line-loaded-again';
+try {
+  if (globalThis.L && [...document.querySelectorAll('link[rel="stylesheet"]')].every((link) => link.sheet)) sessionStorage.removeItem(AGAIN);
+  else if (!sessionStorage.getItem(AGAIN)) { sessionStorage.setItem(AGAIN, '1'); location.reload(); }
+} catch { /* without a place to remember it, once could become forever */ }
 
 onChange(render);
 onPhotos(redraw);

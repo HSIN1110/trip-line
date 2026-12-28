@@ -88,11 +88,11 @@ export function commit(next, why = '') {
 export const withTrip = (trip) => ({ ...state, trips: state.trips.map((t) => (t.id === trip.id ? core.keepRides(t, trip) : t)) });
 export const commitTrip = (trip) => commit(withTrip(trip));
 
-// Saves, says what happened, and offers the way back.
-export function commitUndoable(next, message, why = '') {
+// Saves, says what happened, and offers the way back. `undone` runs once it was taken.
+export function commitUndoable(next, message, why = '', undone = () => {}) {
   const before = state;
   const error = commit(next, why);
-  if (!error) toast(message, { label: '復原', run: () => { const problem = commit(before); if (problem) toast(problem); } });
+  if (!error) toast(message, { label: '復原', run: () => { const problem = commit(before); if (problem) toast(problem); else undone(); } });
   return error;
 }
 

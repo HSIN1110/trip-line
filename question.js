@@ -12,7 +12,7 @@ export function question(trip, wishes = '') {
   return [
     `請幫我排「${publicTitle(trip.name)}」的行程。`,
     trip.place ? `目的地：${trip.place.name}` : '',
-    `日期：${trip.startDate} 到 ${trip.endDate}，共 ${days.length} 天`,
+    `日期：${days.length > 1 ? `${trip.startDate} 到 ${trip.endDate}` : trip.startDate}，共 ${days.length} 天`,
     trip.budget ? `總預算：${core.formatAmount(trip.budget, trip.currency)}` : '',
     planned.length ? `已經決定的（請保留）：\n${planned.join('\n')}` : '',
     ideas.length ? `想去但還沒排的：${ideas.join('、')}` : '',

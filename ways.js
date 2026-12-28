@@ -25,3 +25,5 @@ export const directions = (to, { from = null, by = null } = {}) => googleMaps('d
 });
 // Google's documented search link ignores where to look and searches around the user; this form stays at the stop.
 export const searchNear = (what, spot) => `https://www.google.com/maps/search/${encodeURIComponent(what)}/@${point(spot)},16z`;
+// By its name alone, for a place nobody has the coordinates of.
+export const lookUp = (words) => googleMaps('search', { query: words });

@@ -15,7 +15,7 @@ import { commit, commitTrip, go, goHome, newId, state } from './state.js';
 import { COVERS, THEMES } from './themes.js';
 import { LISTS } from './vault.js';
 import { throwAway } from './vaultviews.js';
-import { fileName, publicName, publicTrip } from './wording.js';
+import { fileName, publicName, publicTitle, publicTrip } from './wording.js';
 import { $dialog, AMOUNT_HELP, chips, dateRange, field, h, icon, installed, menu, onIPhone, onPhone, openForm, openingDay, openSheet, select, toast, dayLabel, linked, today } from './ui.js';
 
 // LINE opens links in its own browser, which forgets everything; this parameter asks for the real one.
@@ -129,7 +129,9 @@ function staying(trip, whole, plan) {
     ...Object.entries(LISTS).map(([key, words]) => (key !== 'stops' && whole[key]?.length ? `${whole[key].length} ${words}` : '')),
     photos ? `${photos} 張照片` : '', whole.budget ? '預算' : '', whole.memo ? '重要資訊' : ''].filter(Boolean);
   const cut = left.filter((stop) => stop.renamed || (sent && (stop.note || stop.url))).map((stop) => stop.name);
+  const title = publicTitle(trip.name);
   return [
+    title === trip.name.trim() ? null : h('p', { className: 'hint' }, `旅程名稱裡的代號也先拿掉，朋友看到的是「${title}」。`),
     cut.length ? h('p', { className: 'hint' }, `這些站裡像代號、電話或訂單網址的內容，已經先拿掉：${cut.slice(0, 4).join('、')}${cut.length > 4 ? `等 ${cut.length} 站` : ''}。`) : null,
     all.length ? h('p', { className: 'hint' }, `留在你這裡，不會傳出去：${all.join('、')}。`) : null,
   ].filter(Boolean);
@@ -164,8 +166,9 @@ export function editTrip(trip) {
   const goal = destination(trip?.place ?? null, (place) => {
     const code = COUNTRIES[place.country]?.currency;
     const input = money.querySelector('select');
-    if (!trip && code && input) { input.value = code; return `幣別先改成 ${code}，可以再換。`; }
-    return '';
+    if (trip || !code || !input || input.value === code) return '';
+    input.value = code;
+    return `幣別先改成 ${code}，可以再換。`;
   });
   const photo = photoField(trip?.photo ? [trip.photo] : [], '用自己的照片當封面', 1);
   const covers = h('fieldset', { className: 'chips covers' }, h('legend', {}, '封面插畫'), ...[['', '自動'], ...COVERS.map((cover) => [cover.key, cover.name, drawn(cover)])].map(([key, name, style]) => h('label', {},

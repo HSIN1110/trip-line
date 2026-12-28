@@ -1,6 +1,7 @@
 // On the way: the next stop, when to set out, the weather, and what is still to come today.
 import * as core from './core.js';
 import { clockText, spanText, toClock, toMinutes } from './day.js';
+import { findFood } from './finder.js';
 import { showMe, whereNow } from './map.js';
 import { diaryCard } from './memories.js';
 import { editExpense } from './money.js';
@@ -126,6 +127,7 @@ export function nowView(trip, date) {
     h('div', { className: 'quick' },
       h('button', { id: 'quick-spend', className: 'soft', onclick: () => editExpense(trip, { date }) }, icon('budget'), '記花費'),
       h('button', { id: 'quick-stop', className: 'soft', onclick: () => editStop(trip, { date }) }, icon('plus'), '加一站'),
+      h('button', { id: 'quick-food', className: 'soft', 'aria-haspopup': 'dialog', onclick: () => findFood(trip, date) }, icon('餐飲'), '找吃的'),
       h('button', { id: 'quick-here', className: 'soft', onclick: () => showMe().then(refreshSign) }, icon('locate'), '我的位置')),
     weatherLine(trip, date),
     comingUp(trip, date),
