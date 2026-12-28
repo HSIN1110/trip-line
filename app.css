@@ -303,7 +303,7 @@ summary::before { content: ""; width: 7px; height: 7px; margin: 0 10px 2px 4px; 
 /* Map */
 .map-wrap { position: relative; overflow: hidden; isolation: isolate; }
 #map, .spot-map { background: var(--wash); font-family: var(--text); }
-#map { height: 100%; }
+#map { position: absolute; inset: 0; }
 .leaflet-tile-pane { filter: saturate(.6) contrast(.94) brightness(1.04); }
 .leaflet-container .leaflet-bar, .map-tools button { border: 0; border-radius: 8px; box-shadow: 0 1px 6px rgb(16 59 62 / .3); overflow: hidden; }
 .leaflet-container .leaflet-bar a { width: 44px; height: 44px; border-color: var(--rule); background: var(--paper); color: var(--ink); line-height: 44px; }
@@ -466,8 +466,8 @@ form > .quiet { margin-left: -12px; }
   .plan:not(.look-map) .map-wrap, .look-map .list { display: none; }
   /* No strip of another colour below a short page. */
   #app:has(.plan, .budget, .ready) { background: var(--paper); }
-  #app:has(.look-map) { height: 100dvh; min-height: 440px; }
-  .look-map { display: flex; flex: 1; flex-direction: column; min-height: 0; padding-bottom: 0; }
+  /* The map takes what is left of the screen. On a phone on its side that is too little, so there the page scrolls. */
+  .look-map { display: flex; flex: 1; flex-direction: column; padding-bottom: 0; }
   .look-map .map-wrap { flex: 1; min-height: 180px; }
 }
 
