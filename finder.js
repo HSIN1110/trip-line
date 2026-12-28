@@ -295,9 +295,12 @@ export function findFood(trip, date, { near = null, want = '', sort = '', time =
 // ---- Stars
 
 const STATIONS = 5; // of a day: three shops at each are enough to choose from
-// About food it asks for every stop of the day, or for the one that is open. `only` starts with that one.
+// About food it asks for every stop of the day, or for the one that is open. `only` starts with that one. A day that has
+// more of them gets those from the open one on, and some before it when it is near the end.
 export function askStars(trip, date, { food = false, spot = null, only = false, want = '', known = () => [], back = null } = {}) {
-  const day = food ? trip.stops.filter((s) => s.date === date && s.kind !== '餐飲').slice(0, STATIONS) : [];
+  const all = food ? trip.stops.filter((s) => s.date === date && s.kind !== '餐飲') : [];
+  const from = Math.max(0, Math.min(all.findIndex((s) => s.id === spot?.stop?.id), all.length - STATIONS));
+  const day = all.slice(from, from + STATIONS);
   const several = Boolean(spot?.stop) && day.length > 1;
   let near = several && !only ? day : spot?.stop ? [spot.stop] : day;
   const question = () => (food ? foodQuestion(trip, date || trip.startDate, { near, want }) : sightQuestion(trip, { want }));
@@ -316,7 +319,7 @@ export function askStars(trip, date, { food = false, spot = null, only = false, 
     }
   } }, '貼上答案');
   const link = outside(askGoogle(question()), { className: 'primary' }, '到 Google AI 查');
-  const where = several ? chips('查哪裡', 'where', [['day', '這天每一站'], ['one', `只查${spot.name}`]], [only ? 'one' : 'day']) : null;
+  const where = several ? chips('查哪裡', 'where', [['day', all.length > STATIONS ? `前後 ${STATIONS} 站` : '這天每一站'], ['one', `只查${spot.name}`]], [only ? 'one' : 'day']) : null;
   where?.addEventListener('change', ({ target }) => { near = target.value === 'day' ? day : [spot.stop]; link.href = askGoogle(question()); });
   openSheet(food ? '查星數和評價' : '查景點的星數', [h('div', { className: 'ask' }, where, h('ol', {},
     h('li', {}, h('h3', {}, h('b', {}, '1'), '請 Google AI 查'), link,

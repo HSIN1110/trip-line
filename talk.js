@@ -17,6 +17,9 @@ import { directions, lookUp, planOf } from './ways.js';
 
 const Ear = globalThis.SpeechRecognition ?? globalThis.webkitSpeechRecognition;
 const READY = '想做什麼，說一句就好';
+// Some phones go on listening for ever when they hear only noise, and never say that it has ended.
+const PATIENCE = 15000;
+const ASKING = 90000; // Before it begins one may have to read two questions about the microphone.
 const KEYBOARD = '點下面的框，再按鍵盤上的麥克風，用講的一樣可以。';
 const PROBLEMS = {
   'not-allowed': '沒有開放麥克風。到瀏覽器的網站設定允許「麥克風」，或改用打字。', 'no-speech': '沒有聽到聲音，再說一次。', 'audio-capture': '找不到麥克風。', network: '語音要連上網路才聽得懂。可以先用打字的。',
@@ -38,16 +41,22 @@ export function openTalk(trip, date) {
   };
   const input = h('input', { 'aria-label': '用打字的', placeholder: '或在這裡打字', maxLength: 200, autocomplete: 'off', enterKeyHint: 'send' });
   let ear = null;
+  let tired; // the clock that ends listening to nothing
 
   const mic = h('button', { type: 'button', className: 'signal', hidden: !Ear, onclick: () => (ear ? ear.stop() : listen()) });
   const showMic = (live) => { mic.setAttribute('aria-label', live ? '停' : '開始說話'); mic.replaceChildren(live ? '停' : icon('mic')); };
   function listen() {
     let [words, problem] = ['', ''];
+    const wait = (ms) => { clearTimeout(tired); tired = setTimeout(() => { own.stop(); setTimeout(() => own.onend?.(), 2000); }, ms); };
     try { ear = new Ear(); } catch { say(KEYBOARD); input.focus(); return; }
+    const own = ear;
     Object.assign(ear, { lang: 'zh-TW', interimResults: true, continuous: false, maxAlternatives: 1 });
-    ear.onresult = ({ results }) => { words = [...results].map(([best]) => best.transcript).join(''); say(`${words}…`, true); };
+    ear.onresult = ({ results }) => { words = [...results].map(([best]) => best.transcript).join(''); say(`${words}…`, true); wait(PATIENCE); };
+    ear.onstart = () => wait(PATIENCE);
     ear.onerror = ({ error }) => { problem = error; };
     ear.onend = () => {
+      if (ear !== own) return; // Said twice, or too late.
+      clearTimeout(tired);
       ear = null;
       showMic(false);
       if (!board.isConnected) return;
@@ -58,11 +67,13 @@ export function openTalk(trip, date) {
     answer();
     say('請說', true);
     showMic(true);
+    wait(ASKING);
     try { ear.start(); } catch { ear.onend(); }
   }
 
   // Closed or typed instead: half a sentence that was heard by then must not do anything any more.
   function stopListening() {
+    clearTimeout(tired);
     if (!ear) return;
     const unwanted = ear;
     ear = null;
