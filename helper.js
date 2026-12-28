@@ -1,7 +1,7 @@
 // What someone says in one sentence, turned into what the app can do: 明天早上九點去清水寺, 午餐花了 350, 附近有什麼好吃的.
 // Rules only, worked out on the phone: nothing said here is sent anywhere. No page, no network.
 import * as core from './core.js';
-import { toClock } from './day.js';
+import { toClock, toMinutes } from './day.js';
 
 const DIGITS = { 零: 0, 〇: 0, 一: 1, 二: 2, 兩: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 };
 const UNITS = { 十: 10, 百: 100, 千: 1000 };
@@ -25,7 +25,7 @@ export function numberOf(text) {
   return total + part + (digit ?? 0) * (last > 10 ? last / 10 : 1);
 }
 
-const PARTS = '凌晨|清晨|一早|早上|上午|中午|下午|傍晚|晚上|半夜|今晚|明早|明晚';
+const PARTS = '凌晨|清晨|一早|早上|上午|中午|下午(?!茶)|傍晚|晚上|半夜|今晚|明早|明晚';
 const AT = new RegExp(`(${PARTS})?\\s*(?:的)?(?:(\\d{1,2})[:：](\\d{2})|(${NUMBER})\\s*[點点時](?!心|餐|什|甚|東西|吃的)\\s*(?:(半)|(一刻|三刻)|(${NUMBER})\\s*分?)?)\\s*(?:整|鐘)?`);
 // 三點 without a word for the half of the day is in the afternoon: hardly anybody travels at three in the morning.
 function timeIn(text) {
@@ -52,7 +52,7 @@ function stayIn(text) {
 }
 
 const NEAR_DAYS = { 今天: 0, 今日: 0, 今晚: 0, 明天: 1, 明日: 1, 明早: 1, 明晚: 1, 大後天: 3, 後天: 2 };
-const DAY = new RegExp(`(大後天|今天|今日|今晚|明天|明日|明早|明晚|後天)|第\\s*(${NUMBER})\\s*天|(這個?|下個?)?(?:星期|週|禮拜)([一二三四五六日天])|(\\d{1,2})\\s*[月/]\\s*(\\d{1,2})\\s*[日號]?|(${HAN}{1,3})月(${HAN}{1,3})[日號]|(\\d{1,2})\\s*號`);
+const DAY = new RegExp(`(大後天|今天|今日|今晚|明天|明日|明早|明晚|後天)|第\\s*(${NUMBER})\\s*天|(這個?|下個?)?(?:星期|週|禮拜)([一二三四五六日天])|(\\d{1,2})\\s*[月/]\\s*(\\d{1,2})\\s*[日號]?|(${HAN}{1,3})月(${HAN}{1,3})[日號]|(\\d{1,2}|${HAN}{1,3})\\s*號(?!\\s*(?:出口|入口|線|館|店|門|月台|航廈|公園|車|樓|房|碼頭))`);
 // 下週五 is the one in the week after this one, which begins on a Monday; 星期五 alone the next one there is in the trip.
 const WEEK = '一二三四五六日';
 function weekdayIn(days, week, which, today) {
@@ -80,7 +80,7 @@ function dayIn(text, { trip, date, today }) {
   }
   const meant = number ? days[numberOf(number) - 1]
     : week ? weekdayIn(days, week.replace('天', '日'), which, today)
-    : only ? days.find((d) => d.endsWith(`-${two(only)}`))
+    : only ? days.find((d) => d.endsWith(`-${two(numberOf(only))}`))
     : days.find((d) => d.slice(5) === `${two(month ?? numberOf(hanMonth))}-${two(day ?? numberOf(hanDay))}`);
   return meant ? { whole, date: meant } : { whole, outside: true };
 }
@@ -108,7 +108,7 @@ function spending(text, about) {
   const last = !about.at && first(SPENT_ON, text) && !NUMBERED.test(bare) && !ADDING.test(text) ? all.filter(({ whole, amount }) => amount >= 10 && bare.endsWith(whole.trim())).at(-1) : null;
   const best = all.find(({ sure }) => sure) ?? (paid ? all.at(-1) : last ?? null);
   if (!best) return null;
-  const rest = text.replace(best.whole, ' ').replace(about.day?.whole ?? '\0', ' ').replace(new RegExp(PAID.source, 'g'), ' ').replace(new RegExp(`用?(?:${PAYING})`, 'gi'), ' ');
+  const rest = text.replace(best.whole, ' ').replace(about.day?.whole ?? '\0', ' ').replace(/[吃喝]了|剛剛|剛才|記(?:一筆|帳)/g, ' ').replace(new RegExp(PAID.source, 'g'), ' ').replace(new RegExp(`用?(?:${PAYING})`, 'gi'), ' ');
   return { do: 'spend', amount: best.amount, currency: MONEY.find(([, words]) => new RegExp(words).test(best.coin ?? '\0'))?.[0], category: first(SPENT_ON, text) ?? '其他', method: first(PAID_BY, text), note: tidy(rest), ...about.when };
 }
 
@@ -120,10 +120,10 @@ const EATING = /(?:吃|用)?(?:早午餐|[早午晚]餐|宵夜|消夜|下午茶)
 const SEEK = /附近|推薦|哪裡|哪邊|哪有|有沒有|有什麼|找|想吃|想喝|要吃|要喝|吃什麼|好吃/;
 function eating(text, about, known) {
   const [want] = text.match(new RegExp(FOODS)) ?? [];
-  const generic = HUNGRY.test(text) || (want && (SEEK.test(text) || about.rest === want)) || (MEALS.test(text) && (SEEK.test(text) || tidy(about.rest.replace(MEALS, '')) === ''));
+  const named = tidy(about.rest.replace(EATING, '')).replace(/^(?:飯|東西)$/, '');
+  const generic = HUNGRY.test(text) || (EATING.test(text) && !named) || (want && (SEEK.test(text) || about.rest === want)) || (MEALS.test(text) && (SEEK.test(text) || tidy(about.rest.replace(MEALS, '')) === ''));
   if (!generic) return null;
   // 晚上六點吃一蘭拉麵 and 七點到先斗町吃飯 are plans, not questions.
-  const named = tidy(about.rest.replace(EATING, ''));
   if ((about.at || about.day) && !known && !SEEK.test(text.replace(EATING, '')) && named && !new RegExp(`^(?:${FOODS})$`).test(named)) return null;
   const special = !want || /^(?:小吃|夜市)$/.test(want) ? text.match(/想[吃喝]([^，,。的]{2,12})/)?.[1] : '';
   return { do: 'food', want: want ?? (special && !HUNGRY.test(special) ? tidy(special) : ''), near: known?.id ?? null, ...about.when, ...(about.at && { time: about.at.time }) };
@@ -141,7 +141,7 @@ function stopIn(text, trip) {
 }
 
 // Names that begin or end like something one says around a name: 住吉大社 is nowhere to stay, 會安 is a town.
-const PROPER = '(?!先斗町|先嗇宮|再發|會安|會津|會稽|會昌|加賀|加茂|加拿大|加州|加德滿都|加勒比|住吉|住友|走馬瀨|玩具|看守|看見|排雲|來義|來吉|來來|回向|回音|到津|放山|要塞|坐漁|泡泡|泡菜|買賣|在欉|也門|我家|我們的|想念|就是)';
+const PROPER = '(?!住宿|先斗町|先嗇宮|再發|會安|會津|會稽|會昌|加賀|加茂|加拿大|加州|加德滿都|加勒比|住吉|住友|走馬瀨|玩具|看守|看見|排雲|來義|來吉|來來|回向|回音|到津|放山|要塞|坐漁|泡泡|泡菜|買賣|在欉|也門|我家|我們的|想念|就是)';
 const FILLER = new RegExp(`^(?:${PROPER}(?:那|嗯|呃|欸|喂|請|麻煩|幫我?|可以|可不可以|能不能|我們?|想要?|要|會|打算|準備|先|再|然後|接著|還要|也|就|把|在|於|是|的|去|到|前往|來|回|加上?|加入|新增|排進?|安排|放|逛逛?|參觀|看看?|玩|走走?|爬|泡|搭乘?|坐|住進?|入住|吃|喝|買|一個|一下|，|,|、|\\s))+`);
 const ENDING = /(?:好不好|可以嗎|好嗎|好了|一下|起來|的?行程裡?|到?行程|裡面?|這裡|那裡|玩|吧|喔|哦|噢|啊|呀|啦|嗎|呢|了|的|。|，|,|！|!|？|\?|\s)+$/;
 // What one does there, and how one gets there, are not part of its name.
@@ -165,8 +165,12 @@ export function understand(said, { trip, date, today }) {
   // 明晚 says which half of the day it is as well.
   const free = text.replace(day?.whole ?? '\0', /晚$/.test(day?.whole ?? '') ? ' 晚上' : /明早$/.test(day?.whole ?? '') ? ' 早上' : ' ');
   const at = timeIn(free);
-  const later = at ? free.replace(at.whole, ' ') : free;
-  const stay = stayIn(later);
+  const after = at ? free.replace(at.whole, ' ') : free;
+  // 九點到十一點 is two hours from nine.
+  const until = at ? timeIn(after.match(/^\s*(?:到|至|~|-)(.*)$/)?.[1] ?? '') : null;
+  const long = until ? toMinutes(until.time) - toMinutes(at.time) : 0;
+  const later = long > 0 ? after.replace(/^\s*(?:到|至|~|-)/, ' ').replace(until.whole, ' ') : after;
+  const stay = long > 0 ? { whole: '\0', stay: long } : stayIn(later);
   const rest = tidy(later.replace(stay?.whole ?? '\0', ' ').replace(new RegExp(PARTS, 'g'), ' ').replace(BY, ' ').replace(NIGHTS, ' '));
   const when = day ? (day.outside ? { outside: day.whole.trim() } : { date: day.date, ...(day.guessed && { guessed: true }) }) : {};
   const about = { day, at, stay, rest, when };
@@ -181,7 +185,7 @@ export function understand(said, { trip, date, today }) {
     const to = tidy(rest.replace(/帶我去|導航到?|怎麼(?:去|走|過去|到)|怎樣去|路線/g, ' '));
     return { do: 'way', to: known?.stop.id ?? null, name: known ? known.stop.name : /下一站|^$/.test(to) ? '' : to };
   }
-  if (known && has(/幾點|什麼時候|何時/)) return { do: 'when', stop: known.stop.id };
+  if (known && has(/幾點|什麼時候|何時/) && !/開門|關門|營業|休息|打烊|公休|有開/.test(text)) return { do: 'when', stop: known.stop.id };
   const adding = ADDING.test(text) && !ASKS.test(text) && !/推薦|附近|熱門|行程$/.test(text);
   const [around] = text.match(new RegExp(PLACES, 'i')) ?? [];
   if (around && has(/哪|附近|最近|找|有沒有/)) return { do: 'around', what: around };
@@ -206,9 +210,12 @@ export function understand(said, { trip, date, today }) {
   const later2 = /收藏|先存|存起來|之後再排|還不確定/.test(text);
   if (!later2 && has(/行程|計畫|安排|(?:要|會)?去哪(?:裡|邊|些)?|有什麼|要做什麼|幹嘛/) && !at && (known === null || /什麼|哪/.test(text))) return { do: 'day', ...when };
   const name = tidy((adding ? rest.replace(/^(?:景點|地點|地方|行程|餐廳|店家?)[:：]?\s*/, '') : rest).replace(/先?收藏(?:起來)?|先?存起來|之後再排|還不確定/g, ' ').trim().replace(DOING, '')).slice(0, 100);
+  // Two plans in one sentence are not one stop, and 提早半小時 is about one there is already.
+  const several = Boolean(timeIn(later)) || (later.match(new RegExp(PARTS, 'g')) ?? []).length > (at ? 0 : 1);
+  if (several || (stay && /提[早前]|延後|多待|少待/.test(text)) || /哪[裡邊個些]|什麼|怎麼/.test(text)) return { do: 'ask' };
   // A plan needs a name, and something that says it is one.
-  const planned = later2 || adding || day || at || stay || /^(?:請|麻煩|幫我?|我們?|想|要|先|再|然後)*(?:去|到|加|新增|排|安排|逛|參觀|爬|泡|搭|住|吃|喝)/.test(text);
-  if (!name || !planned || ASKS.test(text) || name.length > 30) return { do: 'ask' };
+  const planned = later2 || adding || day || at || stay || new RegExp(`^(?:${PARTS}|請|麻煩|幫我?|我們?|想|要|先|再|然後|\\s)*(?:去|到|加|新增|排|安排|逛|參觀|爬|泡|搭|住|看|吃|喝)`).test(text);
+  if (name.length < 2 || !planned || ASKS.test(text) || name.length > 30) return { do: 'ask' };
   return { do: 'stop', name, ...(later2 ? { date: '' } : when), ...(at && { time: at.time }), ...(stay && { stay: stay.stay }), kind: first(KIND, text.replace(BY, ' ')) ?? '景點' };
 }
 
