@@ -50,7 +50,7 @@ export function tripCalendar(trip, now = new Date()) {
 
 const MAX_SHARED = 300000;
 const MAX_STOPS = 500;
-const STOP_EXTRAS = ['stay', 'by', 'ride', 'open', 'close', 'shut', 'url', 'country'];
+const STOP_EXTRAS = ['stay', 'by', 'ride', 'open', 'close', 'shut', 'url', 'country', 'rating'];
 const TRIP_EXTRAS = ['place', 'cover', 'theme', 'by'];
 const only = (from, keys) => Object.fromEntries(keys.filter((key) => from?.[key] !== undefined).map((key) => [key, from[key]]));
 // No longer than the forms allow, not ending in half an emoji, and without marks that make text read in another direction.
