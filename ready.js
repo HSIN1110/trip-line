@@ -287,12 +287,16 @@ function editBooking(trip, booking) {
 }
 
 // ---- Whom to call, and what else to look up on the way
+export function emergencyNumbers(trip) {
+  const country = COUNTRIES[trip.place?.country];
+  const numbers = new Map();
+  for (const [what, number] of [['警察', country?.police], ['救護車', country?.ambulance], ['火警', country?.fire]]) if (dialable(number ?? '')) numbers.set(number, [...(numbers.get(number) ?? []), what]);
+  return numbers.size ? [h('div', { className: 'ready-numbers' }, h('p', {}, `${country.name}當地的電話，點了就能撥：`), ...[...numbers].map(([number, whats]) => h('a', { href: `tel:${dialable(number)}` }, h('b', {}, number), whats.join('、')))),
+    country.note ? h('p', { className: 'ready-hint' }, country.note) : null] : [];
+}
 function contactsPart(trip) {
   const contacts = trip.contacts ?? [];
   const code = trip.place?.country;
-  const country = COUNTRIES[code];
-  const numbers = new Map();
-  for (const [what, number] of [['警察', country?.police], ['救護車', country?.ambulance], ['火警', country?.fire]]) if (dialable(number ?? '')) numbers.set(number, [...(numbers.get(number) ?? []), what]);
   const line = ({ name, phone }, ...more) => {
     const number = dialable(phone);
     const words = [h('strong', {}, name), h('span', {}, phone)];
@@ -300,8 +304,7 @@ function contactsPart(trip) {
   };
   const help = code && code !== 'TW' ? HELP_ABROAD : [];
   return h('section', { className: 'ready-help' }, h('h2', {}, '緊急聯絡'),
-    numbers.size ? h('div', { className: 'ready-numbers' }, h('p', {}, `${country.name}當地的電話，點了就能撥：`), ...[...numbers].map(([number, whats]) => h('a', { href: `tel:${dialable(number)}` }, h('b', {}, number), whats.join('、')))) : null,
-    numbers.size && country.note ? h('p', { className: 'ready-hint' }, country.note) : null,
+    ...emergencyNumbers(trip),
     contacts.length + help.length ? h('ul', { className: 'ready-people' }, ...help.map((person) => line(person)),
       ...contacts.map((person) => line(person, h('button', { id: `contact-${person.id}`, className: 'quiet', 'aria-label': `編輯 ${person.name}`, onclick: () => editContact(trip, person) }, '編輯')))) : null,
     contacts.length ? null : h('p', { className: 'ready-hint' }, '家人、旅館、保險公司、信用卡掛失專線，先存起來，要用時點一下就能撥。'),

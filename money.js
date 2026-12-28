@@ -16,7 +16,7 @@ const unit = (currency) => 10 ** core.DECIMALS[currency];
 // under 61.5, so the last digits, which are not real, go first.
 export const convert = (amount, from, to, rate) => (rate > 0 ? Math.round(Number((amount / unit(from) * rate * unit(to)).toPrecision(14))) : null);
 // What one unit is worth in the money of the trip: as set by hand, or today's rate.
-const rateFor = (trip, currency) => trip.rates?.[currency] ?? crossRate(currency, trip.currency);
+export const rateFor = (trip, currency) => trip.rates?.[currency] ?? crossRate(currency, trip.currency);
 
 const about = (amount, trip) => {
   const home = trip.currency === HOME ? null : convert(amount, trip.currency, HOME, trip.rates?.[HOME] ? 1 / trip.rates[HOME] : crossRate(trip.currency, HOME));

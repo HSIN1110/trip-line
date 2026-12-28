@@ -72,7 +72,7 @@ h1:focus-visible, h2:focus-visible { outline: none; }
 .bar p { overflow: hidden; color: var(--on-coach); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
 .bar .quiet { flex: none; font-weight: 600; text-decoration: none; }
 .tabs { display: flex; }
-.tabs button { flex: 1; color: var(--on-coach); }
+.tabs button { flex: 1; color: var(--on-coach); white-space: nowrap; }
 .tabs [aria-current] { color: var(--cream); font-weight: 700; }
 
 /* A page is paper from edge to edge. It gets a frame only on wide screens, where things stand beside each other. */
