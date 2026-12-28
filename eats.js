@@ -1,7 +1,7 @@
 // Places to eat close to a stop, from OpenStreetMap: what they cook, and whether they are open when one gets there. It knows
 // no stars. The public server is asked for one stop at a time, and only when somebody opens the list.
 import { ask, withQuery, within } from './ask.js';
-import { distanceKm, weekday } from './core.js';
+import { addDays, distanceKm, weekday } from './core.js';
 import { estimate } from './routes.js';
 
 const OVERPASS = 'https://overpass-api.de/api/interpreter';
@@ -94,8 +94,10 @@ async function look(spot) {
 
 // What fits comes first: open when one is there, with something known about it, and not far. `minute` is when one arrives.
 export function choose(places, { sort = '', want = '', date, minute = null } = {}) {
+  // 25:00 is one in the morning of the day after.
+  const day = minute >= 1440 ? addDays(date, Math.floor(minute / 1440)) : date;
   const wanted = want.trim();
   const fits = (place) => (!sort || place.sort === sort) && (!wanted || `${place.name}${place.kind}`.toLowerCase().includes(wanted.toLowerCase()));
   const rank = (place) => (place.walk ?? 15) + (place.open === false ? 40 : place.open ? -7 : 0) - (place.kind ? 3 : 0) + (Number(place.edited) < new Date().getFullYear() - 5 ? 4 : 0);
-  return places.filter(fits).map((place) => ({ ...place, open: minute === null ? null : openAt(place.hours, date, minute % 1440) })).sort((a, b) => rank(a) - rank(b));
+  return places.filter(fits).map((place) => ({ ...place, open: minute === null ? null : openAt(place.hours, day, minute % 1440) })).sort((a, b) => rank(a) - rank(b));
 }

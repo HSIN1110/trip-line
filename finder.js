@@ -254,9 +254,12 @@ export function findFood(trip, date, { near = null, want = '', sort = '', time =
   let places = [];
   const status = h('p', { className: 'hint', role: 'status' });
   const load = async () => {
-    if (spot.key === 'here' && spot.lat === undefined) Object.assign(spot, await locate(), { minute: time ? toMinutes(time) : date === today() || !date ? toMinutes(clock()) : null });
-    places = await eatsNear(spot);
-    return choose(places, { sort: kind, want: only, date: date || today(), minute: spot.minute });
+    // Another stop may be chosen before the answer for this one is there.
+    const asked = spot;
+    if (asked.key === 'here' && asked.lat === undefined) Object.assign(asked, await locate(), { minute: time ? toMinutes(time) : date === today() || !date ? toMinutes(clock()) : null });
+    const found = await eatsNear(asked);
+    if (asked === spot) places = found;
+    return choose(found, { sort: kind, want: only, date: date || today(), minute: asked.minute });
   };
   // Which days are holidays nobody here knows, so it says so.
   const openText = ({ open, hours }) => (open === null ? (hours ? '' : '沒寫營業時間') : `${clockText(spot.minute)} ${open ? `有開${/\bPH\b[^;]*\b(?:off|closed)\b/.test(hours) ? '，國定假日休' : ''}` : '沒開'}`);
