@@ -287,8 +287,10 @@ function editBooking(trip, booking) {
 }
 
 // ---- Whom to call, and what else to look up on the way
+// Without a destination the stops may tell the country.
+const countryOf = (trip) => trip.place?.country ?? trip.stops.find((stop) => COUNTRIES[stop.country])?.country;
 export function emergencyNumbers(trip) {
-  const country = COUNTRIES[trip.place?.country];
+  const country = COUNTRIES[countryOf(trip)];
   const numbers = new Map();
   for (const [what, number] of [['警察', country?.police], ['救護車', country?.ambulance], ['火警', country?.fire]]) if (dialable(number ?? '')) numbers.set(number, [...(numbers.get(number) ?? []), what]);
   return numbers.size ? [h('div', { className: 'ready-numbers' }, h('p', {}, `${country.name}當地的電話，點了就能撥：`), ...[...numbers].map(([number, whats]) => h('a', { href: `tel:${dialable(number)}` }, h('b', {}, number), whats.join('、')))),
@@ -296,7 +298,7 @@ export function emergencyNumbers(trip) {
 }
 function contactsPart(trip) {
   const contacts = trip.contacts ?? [];
-  const code = trip.place?.country;
+  const code = countryOf(trip);
   const line = ({ name, phone }, ...more) => {
     const number = dialable(phone);
     const words = [h('strong', {}, name), h('span', {}, phone)];

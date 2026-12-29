@@ -1,7 +1,7 @@
 // Saying it instead of tapping: the phone turns speech into words, helper.js finds out what is meant, and this shows what
 // will happen before anything does.
 import * as core from './core.js';
-import { COUNTRIES } from './countries.js';
+import { COUNTRIES, HELP_ABROAD } from './countries.js';
 import { clockText, spanText } from './day.js';
 import { askGoogle, findFood, findSights, whereabouts } from './finder.js';
 import { examples, understand } from './helper.js';
@@ -171,7 +171,8 @@ export function openTalk(trip, date) {
     sos() {
       say('先打電話');
       const numbers = emergencyNumbers(now());
-      answer(...(numbers.length ? numbers : [words('還不知道這趟去哪個國家。到「更多」的「編輯旅程」選好目的地，這裡就會有當地的電話。')]), actions(button('看緊急聯絡', close(() => go(now(), day, 'ready')), 'soft')));
+      answer(...(numbers.length ? numbers : [words('還不知道這趟在哪個國家。很多國家用手機都可以撥 112。到「更多」的「編輯旅程」選好目的地，這裡就會是當地的電話。'),
+        h('div', { className: 'ready-numbers' }, h('a', { href: 'tel:112' }, h('b', {}, '112'), '緊急電話'), ...HELP_ABROAD.map(({ name, phone }) => h('a', { href: `tel:${phone.replace(/[^+\d]/g, '')}` }, h('b', { style: 'font-size:20px' }, phone), name)))]), actions(button('看緊急聯絡', close(() => go(now(), day, 'ready')), 'soft')));
     },
     open: ({ tab }) => { $dialog.close(); go(now(), day, tab); },
     menu: () => tripMenu(now()),
